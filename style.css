@@ -630,6 +630,23 @@ h3,
   min-width: 0;
 }
 
+.hero__socials-labels {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.hero__socials-main {
+  display: block;
+}
+
+.hero__socials-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  letter-spacing: 0.06em;
+}
+
 .hero__socials-list a.hero__socials-pixiv {
   grid-column: 1 / -1;
 
