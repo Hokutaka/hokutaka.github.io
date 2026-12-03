@@ -3,7 +3,7 @@ title: "メモ書き"
 description: "雑に必要そうなもの"
 order: 1
 category: "メモ"
-tags: [プログラミング / memo]
+tags: [program, memo]
 updated_at: "2026-11-04"
 status: "調査中"
 ---
@@ -15,7 +15,7 @@ status: "調査中"
 - [A CPU Inside an LLM: Zero-Gradient Compilation of Exact Circuits into Pretrained Weights](https://arxiv.org/abs/2611.26450)  
 電卓をLLMの重みにコンパイルする研究、強そう。  
 
-- [WeightCode: Installing New Capabilities into Neural Networks via Weight-Space Programming](https://arxiv.org/abs/2611.25476.com)  
+- [WeightCode: Installing New Capabilities into Neural Networks via Weight-Space Programming](https://arxiv.org/abs/2611.25476)  
 学習済みニューラルネットワークに、重みを直接操作するプログラムによって新しい計算能力を追加する研究、ちょっと方向性は違うけど面白い。
 
 - [Tracr-Injection: Distilling Algorithms into Pre-trained Language Models](https://aclanthology.org/2025.findings-acl.146)  
