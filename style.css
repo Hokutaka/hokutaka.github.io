@@ -630,21 +630,30 @@ h3,
   min-width: 0;
 }
 
-.hero__socials-labels {
-  display: inline-flex;
-  flex-direction: column;
-  line-height: 1;
+.hero__socials-list a.hero__socials-pixiv {
+  grid-column: 1 / -1;
+
+  padding-inline: 0.1rem;
+
+  border-left: 0;
 }
 
-.hero__socials-main {
-  display: block;
-}
+/* Ensure the socials list stacks cleanly on small screens */
+@media (max-width: 640px) {
+  .hero__socials-list {
+    grid-template-columns: 1fr;
+  }
 
-.hero__socials-sub {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--color-muted);
-  letter-spacing: 0.06em;
+  .hero__socials-list a:nth-child(odd),
+  .hero__socials-list a:nth-child(even) {
+    padding-left: 0.1rem;
+    padding-right: 0.1rem;
+    border-left: 0;
+  }
+
+  .hero__socials-list a.hero__socials-pixiv {
+    grid-column: auto;
+  }
 }
 
 .hero__socials-icon {
