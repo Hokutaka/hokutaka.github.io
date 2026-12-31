@@ -4,11 +4,11 @@ import { initStarSeeker } from "./star-seeker.js";
 const THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 
 const BASE_TRACKS = [
-  { artist: "somunia", secret: false },
-  { artist: "Foreground Eclipse", secret: false },
-  { artist: "凋叶棕", secret: false }
+  { artist: "somunia",            secret: false, beatRate: 0.84, dialSec: "19s",  rippleSec: "3.4s" },
+  { artist: "Foreground Eclipse", secret: false, beatRate: 1.34, dialSec: "8.5s", rippleSec: "1.9s" },
+  { artist: "凋叶棕",              secret: false, beatRate: 1.04, dialSec: "13s",  rippleSec: "2.6s" }
 ];
-const SECRET_TRACK = { artist: "Cerune VM — 0x48 0xC7 (68 GiB Mix)", secret: true };
+const SECRET_TRACK = { artist: "Cerune VM — 0x48 0xC7 (68 GiB Mix)", secret: true, beatRate: 1.88, dialSec: "1.4s", rippleSec: "1.05s" };
 
 const SCENES = [
   { id: "night",   label: "01 Night",   duration: 12.2 },
@@ -417,17 +417,52 @@ async function mountStarfield(container) {
   const starTex = new THREE.CanvasTexture(tc);
   starTex.needsUpdate = true;
 
-  const STAR_COUNT = 260;
+  // Delicate 4-point cross-diffraction sparkle texture for hero stars
+  const sc = document.createElement("canvas");
+  sc.width = 96;
+  sc.height = 96;
+  const sg = sc.getContext("2d");
+  const sGrad = sg.createRadialGradient(48, 48, 1, 48, 48, 36);
+  sGrad.addColorStop(0, "rgba(255,255,255,1)");
+  sGrad.addColorStop(0.22, "rgba(218,238,255,0.72)");
+  sGrad.addColorStop(0.55, "rgba(176,196,245,0.14)");
+  sGrad.addColorStop(1, "rgba(176,196,245,0)");
+  sg.fillStyle = sGrad;
+  sg.fillRect(0, 0, 96, 96);
+  sg.save();
+  sg.translate(48, 48);
+  for (let arm = 0; arm < 2; arm++) {
+    const lg = sg.createLinearGradient(-44, 0, 44, 0);
+    lg.addColorStop(0, "rgba(255,255,255,0)");
+    lg.addColorStop(0.45, "rgba(230,244,255,0.75)");
+    lg.addColorStop(0.5, "rgba(255,255,255,1)");
+    lg.addColorStop(0.55, "rgba(230,244,255,0.75)");
+    lg.addColorStop(1, "rgba(255,255,255,0)");
+    sg.fillStyle = lg;
+    sg.fillRect(-44, -1.2, 88, 2.4);
+    sg.rotate(Math.PI / 2);
+  }
+  sg.restore();
+  const sparkleTex = new THREE.CanvasTexture(sc);
+  sparkleTex.needsUpdate = true;
+
+  const STAR_COUNT = 300;
   const starPos = new Float32Array(STAR_COUNT * 3);
   const starColors = new Float32Array(STAR_COUNT * 3);
   const baseColors = new Float32Array(STAR_COUNT * 3);
   const starDrift = [];
   const starPhase = [];
-  const palette = [new THREE.Color(0xe6f7ff), new THREE.Color(0xc4bfff), new THREE.Color(0x8ee0fc), new THREE.Color(0xffffff)];
+  const palette = [new THREE.Color(0xeef5ff), new THREE.Color(0xcbc7f2), new THREE.Color(0x9fcff0), new THREE.Color(0xffffff)];
 
   for (let i = 0; i < STAR_COUNT; i++) {
-    starPos[i * 3] = (Math.random() - 0.5) * 24;
-    starPos[i * 3 + 1] = (Math.random() - 0.5) * 13;
+    // 45% gently clustered along a diagonal Milky Way band for real night-sky composition
+    const inBand = i % 9 < 4;
+    const x = (Math.random() - 0.5) * 24;
+    const y = inBand
+      ? x * 0.28 + (Math.random() - 0.5) * 4.4
+      : (Math.random() - 0.5) * 13;
+    starPos[i * 3] = x;
+    starPos[i * 3 + 1] = Math.max(-6.8, Math.min(6.8, y));
     starPos[i * 3 + 2] = (Math.random() - 0.5) * 8 - 1;
     const c = palette[i % palette.length];
     baseColors[i * 3] = c.r;
@@ -436,25 +471,75 @@ async function mountStarfield(container) {
     starColors[i * 3] = c.r;
     starColors[i * 3 + 1] = c.g;
     starColors[i * 3 + 2] = c.b;
-    starDrift.push(0.0035 + Math.random() * 0.012);
+    starDrift.push(0.003 + Math.random() * 0.011);
     starPhase.push(Math.random() * Math.PI * 2);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
   starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-  const stars = new THREE.Points(
-    starGeo,
-    new THREE.PointsMaterial({
-      size: 0.22,
-      map: starTex,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.92,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    })
-  );
+  const starsMat = new THREE.PointsMaterial({
+    size: 0.21,
+    map: starTex,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const stars = new THREE.Points(starGeo, starsMat);
   scene.add(stars);
+
+  // 26 bright 4-point Shinkai cross-sparkle stars
+  const HERO_COUNT = 26;
+  const heroPos = new Float32Array(HERO_COUNT * 3);
+  const heroColors = new Float32Array(HERO_COUNT * 3);
+  const heroPhase = [];
+  for (let i = 0; i < HERO_COUNT; i++) {
+    heroPos[i * 3] = (Math.random() - 0.5) * 21;
+    heroPos[i * 3 + 1] = (Math.random() - 0.5) * 11;
+    heroPos[i * 3 + 2] = (Math.random() - 0.5) * 4 - 1.5;
+    heroPhase.push(Math.random() * Math.PI * 2);
+  }
+  const heroGeo = new THREE.BufferGeometry();
+  heroGeo.setAttribute("position", new THREE.BufferAttribute(heroPos, 3));
+  heroGeo.setAttribute("color", new THREE.BufferAttribute(heroColors, 3));
+  const heroMat = new THREE.PointsMaterial({
+    size: 0.58,
+    map: sparkleTex,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const heroStars = new THREE.Points(heroGeo, heroMat);
+  scene.add(heroStars);
+
+  // Delicate rising sunlit bokeh motes for Morning & Atelier
+  const MOTE_COUNT = 54;
+  const motePos = new Float32Array(MOTE_COUNT * 3);
+  const moteVelY = [];
+  const motePhase = [];
+  for (let i = 0; i < MOTE_COUNT; i++) {
+    motePos[i * 3] = (Math.random() - 0.5) * 20;
+    motePos[i * 3 + 1] = (Math.random() - 0.5) * 11;
+    motePos[i * 3 + 2] = (Math.random() - 0.5) * 5 - 1;
+    moteVelY.push(0.004 + Math.random() * 0.007);
+    motePhase.push(Math.random() * Math.PI * 2);
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+  const moteMat = new THREE.PointsMaterial({
+    color: 0xd8ecfa,
+    size: 0.34,
+    map: starTex,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    blending: THREE.NormalBlending
+  });
+  const motes = new THREE.Points(moteGeo, moteMat);
+  scene.add(motes);
 
   const meteorPos = new Float32Array(6);
   const meteorGeo = new THREE.BufferGeometry();
@@ -506,9 +591,19 @@ async function mountStarfield(container) {
 
   let targetX = 0;
   let targetY = 0;
+  let cursorTargetX = 50;
+  let cursorTargetY = 42;
+  let cursorCurX = 50;
+  let cursorCurY = 42;
+  const stageNode = document.getElementById("zs-stage");
+
   window.addEventListener("pointermove", (e) => {
-    targetX = (e.clientX / window.innerWidth - 0.5) * 0.45;
-    targetY = -(e.clientY / window.innerHeight - 0.5) * 0.25;
+    const nx = e.clientX / window.innerWidth;
+    const ny = e.clientY / window.innerHeight;
+    targetX = (nx - 0.5) * 0.45;
+    targetY = -(ny - 0.5) * 0.25;
+    cursorTargetX = nx * 100;
+    cursorTargetY = ny * 100;
   }, { passive: true });
 
   // Gentle mobile tilt (DeviceOrientation) parallax when supported
@@ -534,21 +629,63 @@ async function mountStarfield(container) {
     const tSec = now * 0.001;
     windBoost *= 0.985;
 
+    // Damped ambient light cursor position
+    cursorCurX += (cursorTargetX - cursorCurX) * 0.06;
+    cursorCurY += (cursorTargetY - cursorCurY) * 0.06;
+    if (stageNode) {
+      stageNode.style.setProperty("--px", `${cursorCurX.toFixed(2)}%`);
+      stageNode.style.setProperty("--py", `${cursorCurY.toFixed(2)}%`);
+    }
+
+    const isNight = state.sceneIdx === 0;
+    const isDayMotes = state.sceneIdx === 1 || state.sceneIdx === 3;
+    starsMat.opacity += ((isNight ? 0.92 : 0) - starsMat.opacity) * 0.05;
+    heroMat.opacity += ((isNight ? 0.88 : 0) - heroMat.opacity) * 0.05;
+    moteMat.opacity += ((isDayMotes ? 0.56 : 0) - moteMat.opacity) * 0.05;
+
     stars.position.x += (targetX * 0.55 - stars.position.x) * 0.03;
     stars.position.y += (targetY * 0.35 - stars.position.y) * 0.03;
+    heroStars.position.x = stars.position.x * 1.35;
+    heroStars.position.y = stars.position.y * 1.35;
+    motes.position.x = stars.position.x * 0.7;
+    motes.position.y = stars.position.y * 0.5;
 
-    const sArr = starGeo.attributes.position.array;
-    const cArr = starGeo.attributes.color.array;
-    for (let i = 0; i < STAR_COUNT; i++) {
-      sArr[i * 3] += starDrift[i] * (0.35 + windBoost * 4.5);
-      if (sArr[i * 3] > 12) sArr[i * 3] = -12;
-      const tw = 0.62 + 0.38 * Math.sin(tSec * 1.8 + starPhase[i]);
-      cArr[i * 3] = baseColors[i * 3] * tw;
-      cArr[i * 3 + 1] = baseColors[i * 3 + 1] * tw;
-      cArr[i * 3 + 2] = baseColors[i * 3 + 2] * tw;
+    if (starsMat.opacity > 0.01) {
+      const sArr = starGeo.attributes.position.array;
+      const cArr = starGeo.attributes.color.array;
+      for (let i = 0; i < STAR_COUNT; i++) {
+        sArr[i * 3] += starDrift[i] * (0.35 + windBoost * 4.5);
+        if (sArr[i * 3] > 12) sArr[i * 3] = -12;
+        const tw = 0.6 + 0.4 * Math.sin(tSec * 1.8 + starPhase[i]);
+        cArr[i * 3] = baseColors[i * 3] * tw;
+        cArr[i * 3 + 1] = baseColors[i * 3 + 1] * tw;
+        cArr[i * 3 + 2] = baseColors[i * 3 + 2] * tw;
+      }
+      starGeo.attributes.position.needsUpdate = true;
+      starGeo.attributes.color.needsUpdate = true;
+
+      const hcArr = heroGeo.attributes.color.array;
+      for (let i = 0; i < HERO_COUNT; i++) {
+        const gl = 0.48 + 0.52 * Math.pow(0.5 + 0.5 * Math.sin(tSec * 1.35 + heroPhase[i]), 2);
+        hcArr[i * 3] = 0.92 * gl;
+        hcArr[i * 3 + 1] = 0.95 * gl;
+        hcArr[i * 3 + 2] = 1.0 * gl;
+      }
+      heroGeo.attributes.color.needsUpdate = true;
     }
-    starGeo.attributes.position.needsUpdate = true;
-    starGeo.attributes.color.needsUpdate = true;
+
+    if (moteMat.opacity > 0.01) {
+      const mArr = moteGeo.attributes.position.array;
+      for (let i = 0; i < MOTE_COUNT; i++) {
+        mArr[i * 3 + 1] += moteVelY[i];
+        mArr[i * 3] += Math.sin(tSec * 0.65 + motePhase[i]) * 0.0022;
+        if (mArr[i * 3 + 1] > 6.2) {
+          mArr[i * 3 + 1] = -6.2;
+          mArr[i * 3] = (Math.random() - 0.5) * 20;
+        }
+      }
+      moteGeo.attributes.position.needsUpdate = true;
+    }
 
     if (!meteor.active) {
       meteor.cooldown -= dt;
@@ -705,6 +842,7 @@ function renderTracksUI() {
   const container = document.getElementById("da-tracks-list");
   if (!container) return;
   const list = getTracks();
+  const cur = list[state.trackIdx] || list[0];
   container.innerHTML = list.map((t, i) => `
     <button type="button" class="da-track ${i === state.trackIdx ? "is-on" : ""} ${t.secret ? "is-secret" : ""}" data-track-idx="${i}">
       <span class="da-eq" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -712,7 +850,13 @@ function renderTracksUI() {
     </button>
   `).join("");
   const disc = document.querySelector(".da-disc");
-  if (disc) disc.classList.toggle("is-overclock", Boolean(list[state.trackIdx]?.secret));
+  if (disc) disc.classList.toggle("is-overclock", Boolean(cur?.secret));
+  const stageEl = document.getElementById("zs-stage");
+  if (stageEl && cur) {
+    stageEl.setAttribute("data-beat-rate", String(cur.beatRate || 1.0));
+    stageEl.style.setProperty("--dial-sec", cur.dialSec || "14s");
+    stageEl.style.setProperty("--ripple-sec", cur.rippleSec || "2.8s");
+  }
 }
 
 function openShell(open) {
@@ -897,6 +1041,14 @@ function startDirector(initialScene = 0) {
 
     if (sub !== nightSubPhase) {
       nightSubPhase = sub;
+      const pipe = document.getElementById("zs-sky-pipeline");
+      if (pipe) {
+        pipe.querySelectorAll("[data-pipe]").forEach((el) => {
+          const p = Number(el.getAttribute("data-pipe"));
+          el.classList.toggle("is-on", p === sub);
+          el.classList.toggle("is-done", p < sub);
+        });
+      }
       if (sub === 0) {
         tagEl.textContent = state.dialectIdx === 0 ? "cerune" : `cerune · ${dialect.name.toLowerCase()}`;
         linesEl.innerHTML = "";
@@ -976,9 +1128,18 @@ function startDirector(initialScene = 0) {
     flash.classList.add("is-bloom");
   }
 
+  function triggerPageSheen(dir) {
+    const sheen = document.getElementById("zs-page-sheen");
+    if (!sheen) return;
+    sheen.classList.remove("is-turn-next", "is-turn-prev");
+    void sheen.offsetWidth;
+    sheen.classList.add(dir === "prev" ? "is-turn-prev" : "is-turn-next");
+  }
+
   function goToScene(idx, dirHint = null) {
     const prevIdx = state.sceneIdx;
     const nextIdx = (idx + SCENES.length) % SCENES.length;
+    if (nextIdx === prevIdx) return;
     const dir = dirHint || (nextIdx < prevIdx && !(prevIdx === SCENES.length - 1 && nextIdx === 0) ? "prev" : "next");
     const stageEl = document.getElementById("zs-stage");
     if (stageEl) stageEl.setAttribute("data-dir", dir);
@@ -986,6 +1147,7 @@ function startDirector(initialScene = 0) {
     sceneElapsed = 0;
     applySceneDOM();
     if (prevIdx === 0 && nextIdx === 1) triggerDawnBloom();
+    else triggerPageSheen(dir);
     resetScroll();
   }
 
@@ -1049,11 +1211,12 @@ function startDirector(initialScene = 0) {
 
   window.addEventListener("wheel", (e) => {
     if (window.innerWidth <= 900 || state.shellOpen || state.overlayOpen) return;
-    if (Math.abs(e.deltaY) < 12) return;
+    const primary = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(primary) < 12) return;
     const now = performance.now();
     if (now < wheelCooldown) return;
     wheelCooldown = now + 720;
-    goToScene(state.sceneIdx + (e.deltaY > 0 ? 1 : -1));
+    goToScene(state.sceneIdx + (primary > 0 ? 1 : -1));
   }, { passive: true });
 
   // Mobile Touch Swipe Scene Switching + Night Sky Finger Starlight Trail!
@@ -1282,6 +1445,22 @@ function bindEvents() {
       runCeruneCommand(val);
     }
   });
+
+  // Subtle tactile 3D tilt on Atelier sketchbook
+  const sketchEl = document.querySelector(".da-piece__sketch");
+  if (sketchEl) {
+    sketchEl.addEventListener("pointermove", (e) => {
+      const r = sketchEl.getBoundingClientRect();
+      const rx = (((e.clientY - r.top) / r.height) - 0.5) * -7;
+      const ry = (((e.clientX - r.left) / r.width) - 0.5) * 7;
+      sketchEl.style.setProperty("--sk-rx", `${rx.toFixed(2)}deg`);
+      sketchEl.style.setProperty("--sk-ry", `${ry.toFixed(2)}deg`);
+    }, { passive: true });
+    sketchEl.addEventListener("pointerleave", () => {
+      sketchEl.style.setProperty("--sk-rx", "0deg");
+      sketchEl.style.setProperty("--sk-ry", "0deg");
+    });
+  }
 
   document.addEventListener("click", (e) => {
     const chip = e.target.closest("[data-shell-cmd]");

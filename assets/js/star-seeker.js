@@ -212,9 +212,25 @@ export function initStarSeeker() {
   }
 
   if (morningStage) {
-    morningStage.addEventListener("click", () => {
+    morningStage.addEventListener("click", (e) => {
       const order = ["shoe", "wait", "twirl"];
       startMorningSeq(order[sk.clickCycle++ % order.length]);
+      // Delicate luminous watercolor sparkles on click
+      const rect = morningStage.getBoundingClientRect();
+      const ox = e.clientX || (rect.left + rect.width * 0.5);
+      const oy = e.clientY || (rect.top + rect.height * 0.72);
+      for (let i = 0; i < 6; i++) {
+        const sp = document.createElement("span");
+        sp.className = "an-spark-pop";
+        const ang = (Math.PI * 2 * i) / 6 + (Math.random() - 0.5) * 0.4;
+        const dist = 24 + Math.random() * 28;
+        sp.style.left = `${ox}px`;
+        sp.style.top = `${oy}px`;
+        sp.style.setProperty("--sx", `${(Math.cos(ang) * dist).toFixed(1)}px`);
+        sp.style.setProperty("--sy", `${(Math.sin(ang) * dist - 18).toFixed(1)}px`);
+        document.body.appendChild(sp);
+        setTimeout(() => sp.remove(), 820);
+      }
     });
     morningStage.addEventListener("dblclick", (e) => {
       e.preventDefault();
@@ -295,6 +311,7 @@ export function initStarSeeker() {
 
   let prevNow = performance.now();
   let beatClock = 0;
+  let beatRateCur = 0.84;
   let beatShadowCur = 1.0;
   const beatSeq = buildSequence(["beat"]);
   const readoutEl = document.getElementById("an-sakuga-readout");
@@ -381,13 +398,14 @@ export function initStarSeeker() {
       }
     }
 
-    // Scene 3: Atelier Spine-Registered Rhythm Hop + Dynamic Contact Shadow
+    // Scene 3: Atelier Spine-Registered Rhythm Hop synced smoothly to active artist tempo
     if (activeScene === "3" && beatCel && imgs["beat.webp"]) {
       if (reducedMotion) {
         beatCel.drawFrame(imgs["beat.webp"], 0);
       } else {
-        const overclock = document.querySelector(".da-disc")?.classList.contains("is-overclock");
-        beatClock += dt * 24 * (overclock ? 1.85 : 0.96);
+        const targetRate = Number(stage.getAttribute("data-beat-rate")) || 0.96;
+        beatRateCur += (targetRate - beatRateCur) * 0.08;
+        beatClock += dt * 24 * beatRateCur;
         const loopF = beatClock % beatSeq.totalFrames24;
         const entry = beatSeq.frames[getEntryIndex(beatSeq, loopF)];
         beatCel.drawFrame(imgs["beat.webp"], entry.idx);

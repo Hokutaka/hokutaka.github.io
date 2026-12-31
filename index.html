@@ -47,8 +47,12 @@
     <div class="zs-sky zs-sky--day" aria-hidden="true"></div>
     <div class="zs-sky zs-sky--atelier" aria-hidden="true"></div>
     <div class="zs-three" id="zs-three" aria-hidden="true"></div>
+    <div class="zs-sunbeams" aria-hidden="true"></div>
+    <div class="zs-cursor-glow" aria-hidden="true"></div>
+    <div class="zs-grain" aria-hidden="true"></div>
     <div class="zs-horizon" aria-hidden="true"></div>
     <div class="zs-dawn-flash" id="zs-dawn-flash" aria-hidden="true"></div>
+    <div class="zs-page-sheen" id="zs-page-sheen" aria-hidden="true"></div>
 
     <!-- Fixed Minimal Top Header -->
     <header class="zs-header">
@@ -77,7 +81,18 @@
             <h1 class="zs-night-title" id="zs-night-title" data-title-egg data-ir="symbol @hokutaka : fn">Hokutaka</h1>
           </div>
           <div class="da-sky-code-stage" data-dialect-trigger data-ir="pass: lowering -> emit">
-            <div class="da-sky-phase-tag" id="zs-sky-phase">cerune</div>
+            <div class="da-sky-meta-row">
+              <div class="da-sky-phase-tag" id="zs-sky-phase">cerune</div>
+              <div class="da-sky-pipeline" id="zs-sky-pipeline" aria-hidden="true">
+                <span class="da-pipe-step is-on" data-pipe="0">source</span>
+                <span class="da-pipe-dot"></span>
+                <span class="da-pipe-step" data-pipe="1">mir</span>
+                <span class="da-pipe-dot"></span>
+                <span class="da-pipe-step" data-pipe="2">ssa</span>
+                <span class="da-pipe-dot"></span>
+                <span class="da-pipe-step" data-pipe="3">emit</span>
+              </div>
+            </div>
             <div class="da-code-lines" id="zs-code-lines">
               <span class="da-cl">fn hokutaka() {
   let dev: infer = ["code", "3d/cad", "wasm"];
@@ -93,7 +108,11 @@
         <div class="zs-inner zs-morning-grid">
           <div class="zs-stagger" data-delay="1" data-ir="bb1::morning_greeting">
             <span class="zs-eyebrow" aria-hidden="true">02 — MORNING</span>
-            <h2>こんにちは。<br>プログラムと、<span style="white-space:nowrap;">らくがき。</span></h2>
+            <h2>
+              <span class="zs-mask"><span class="zs-mask__in" style="--md:80ms">こんにちは。</span></span>
+              <span class="zs-mask"><span class="zs-mask__in" style="--md:170ms">プログラムと、</span></span>
+              <span class="zs-mask"><span class="zs-mask__in" style="--md:260ms"><span style="white-space:nowrap;">らくがき。</span></span></span>
+            </h2>
             <p>興味を持ったことを試すこと、かわいいものを描くことが好きです。</p>
           </div>
           <div class="an-morning-stage" id="an-morning-stage" data-ir="sakuga 24fps @wheel->catch (spine-locked)">
@@ -211,9 +230,13 @@
               <div class="an-atelier-music-row">
                 <div class="an-music-panel">
                   <div class="an-music-top">
-                    <div class="da-disc" data-next-track title="クリックで切替">
-                      <span class="da-dial-hand" aria-hidden="true"></span>
-                      <span class="da-dial-core" aria-hidden="true"></span>
+                    <div class="da-disc-wrap">
+                      <span class="da-dial-ripple da-dial-ripple--a" aria-hidden="true"></span>
+                      <span class="da-dial-ripple da-dial-ripple--b" aria-hidden="true"></span>
+                      <div class="da-disc" data-next-track title="クリックで切替">
+                        <span class="da-dial-hand" aria-hidden="true"></span>
+                        <span class="da-dial-core" aria-hidden="true"></span>
+                      </div>
                     </div>
                     <div class="an-music-kicker" aria-hidden="true">
                       <span class="da-kicker-num">FIG. 02</span>
