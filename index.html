@@ -33,30 +33,342 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
     rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
   >
 
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./assets/css/home.css">
 </head>
 
 <body>
-  <div class="page">
-    <div class="scroll-progress" aria-hidden="true"></div>
+  <div class="zs-stage" id="zs-stage" data-scene="0">
+    <!-- Continuous Morphing Sky Backdrop -->
+    <div class="zs-sky zs-sky--night" aria-hidden="true"></div>
+    <div class="zs-sky zs-sky--morning" aria-hidden="true"></div>
+    <div class="zs-sky zs-sky--day" aria-hidden="true"></div>
+    <div class="zs-sky zs-sky--atelier" aria-hidden="true"></div>
+    <div class="zs-three" id="zs-three" aria-hidden="true"></div>
+    <div class="zs-horizon" aria-hidden="true"></div>
 
-{% include header.html %}
+    <!-- Fixed Minimal Top Header -->
+    <header class="zs-header">
+      <button type="button" class="zs-logo" data-logo-trigger data-goto-scene="0">🐾 Powered by cats.</button>
+      <nav class="zs-nav" aria-label="ナビゲーション">
+        <button type="button" data-goto-scene="1">Intro</button>
+        <button type="button" data-goto-scene="2">About &amp; Works</button>
+        <button type="button" data-goto-scene="3">Atelier</button>
+        <button type="button" data-goto-scene="4">Links</button>
+        <span class="zs-nav__sep" aria-hidden="true"></span>
+        <a href="/blog/">Blog</a>
+        <a href="/notes/">Notes</a>
+        <a href="/books/">Bookshelf</a>
+      </nav>
+    </header>
 
-{% include masthead.html %}
+    <!-- 5 Full-Viewport Animated Scenes -->
+    <main class="zs-scenes">
+      <!-- SCENE 0: Pre-Dawn Night Sky -->
+      <section class="zs-scene is-active" data-night-canvas aria-label="オープニング">
+        <div class="ee-constellation" id="ee-constellation" aria-hidden="true"></div>
+        <button type="button" class="ee-secret-star" data-secret-star title="✦" aria-label="秘密の星">✦</button>
+        <div class="zs-inner zs-night-grid">
+          <h1 class="zs-night-title" id="zs-night-title" data-title-egg data-ir="symbol @hokutaka : fn">Hokutaka</h1>
+          <div class="da-sky-code-stage" data-dialect-trigger data-ir="pass: lowering -> emit">
+            <div class="da-sky-phase-tag" id="zs-sky-phase">cerune</div>
+            <div class="da-code-lines" id="zs-code-lines">
+              <span class="da-cl">fn hokutaka() {
+  let dev: infer = ["code", "3d/cad", "wasm"];
+  draw("doodles");
+}</span>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <main>
-{% include hero.html %}
+      <!-- SCENE 1: Morning Light -->
+      <section class="zs-scene" aria-label="挨拶">
+        <div class="zs-inner zs-morning-grid">
+          <div class="zs-stagger" data-delay="1" data-ir="bb1::morning_greeting">
+            <h2>こんにちは。<br>プログラムと、<span style="white-space:nowrap;">らくがき。</span></h2>
+            <p>興味を持ったことを試すこと、好きなものを描くことが好きです。</p>
+          </div>
+          <img class="zs-morning-art" src="./assets/images/banner.png" alt="Hokutaka イラスト" data-ir="asset @banner.png">
+        </div>
+      </section>
 
-{% include about.html %}
+      <!-- SCENE 2: Daylight White Paper (About + Works) -->
+      <section class="zs-scene" aria-label="About and Works">
+        <div class="zs-inner zs-profile-stack">
+          <div class="da-row-layout zs-stagger" id="about" data-delay="1" data-ir="%about: infer = struct">
+            <div class="da-sec-head">
+              <h2 class="da-sec-title">About</h2>
+              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="about">let dev: infer = ["Web", "CAD"];
+let lab: infer = ["Compiler", "Wasm"];</div>
+            </div>
+            <div class="da-tag-groups">
+              <div class="da-tag-row">
+                <span class="da-tag-key">Development</span>
+                <div class="da-tags">
+                  <span class="da-tag">Web / Business Apps</span>
+                  <span class="da-tag">Embedded Systems</span>
+                  <span class="da-tag">3D / CAD</span>
+                </div>
+              </div>
+              <div class="da-tag-row">
+                <span class="da-tag-key">Exploration</span>
+                <div class="da-tags">
+                  <span class="da-tag">Programming Languages / Compilers</span>
+                  <span class="da-tag">Runtime / Code Generation</span>
+                  <span class="da-tag">WebAssembly / Low-level</span>
+                </div>
+              </div>
+              <div class="da-tag-row">
+                <span class="da-tag-key">Likes</span>
+                <div class="da-tags">
+                  <span class="da-tag">FINAL FANTASY XIV</span>
+                  <span class="da-tag">東方Project</span>
+                  <span class="da-tag">らくがき</span>
+                </div>
+              </div>
+            </div>
+          </div>
 
-{% include works.html %}
+          <div class="zs-rule zs-stagger" data-delay="1"></div>
 
-{% include contact.html %}
+          <div class="da-row-layout zs-stagger" id="works" data-delay="2" data-ir="export @works (36 paths)">
+            <div class="da-sec-head">
+              <h2 class="da-sec-title">Works</h2>
+              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="works">export {
+  Whitebase, Cerune, Tint
+};</div>
+            </div>
+            <div class="da-works-list">
+              <article class="da-work">
+                <div>
+                  <span class="da-work__kind">Compute Lab</span>
+                  <h3 class="da-work__name">Whitebase</h3>
+                  <p class="da-work__desc">Rust・C++・Assemblyなどの実装や実行経路を比較し、計算処理と技術の境界を観察する実験リポジトリ。</p>
+                </div>
+                <div class="da-work__links">
+                  <a class="da-link-pill" href="https://github.com/Hokutaka/Whitebase" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                  <a class="da-link-pill" href="https://hokutaka.github.io/Whitebase/" target="_blank" rel="noopener noreferrer">Browser UI ↗</a>
+                </div>
+              </article>
 
+              <article class="da-work">
+                <div>
+                  <span class="da-work__kind">Programming Language</span>
+                  <h3 class="da-work__name">Cerune</h3>
+                  <p class="da-work__desc">静的型付けの実験用プログラミング言語。IR・MIR・SSA・VMや複数のコード生成バックエンドを開発しています。</p>
+                </div>
+                <div class="da-work__links">
+                  <a class="da-link-pill" href="https://github.com/Cerune-Lang/Cerune" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                  <a class="da-link-pill" href="https://cerune.hokutaka.dev/" target="_blank" rel="noopener noreferrer">ドキュメント ↗</a>
+                  <a class="da-link-pill" href="https://github.com/Cerune-Lang" target="_blank" rel="noopener noreferrer">Organization ↗</a>
+                </div>
+              </article>
+
+              <article class="da-work">
+                <div>
+                  <span class="da-work__kind">Compiler Visualization</span>
+                  <h3 class="da-work__name">Tint*</h3>
+                  <p class="da-work__desc">Ceruneのコード生成過程を可視化・観測する環境。デスクトップとブラウザから変換の流れを探れます。</p>
+                </div>
+                <div class="da-work__links">
+                  <a class="da-link-pill" href="https://github.com/Cerune-Lang/Tint-St" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                  <a class="da-link-pill" href="https://tint.hokutaka.dev/" target="_blank" rel="noopener noreferrer">Playground ↗</a>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 3: Afternoon Atelier -->
+      <section class="zs-scene" id="atelier" aria-label="Atelier">
+        <div class="zs-inner zs-atelier-wrap">
+          <div class="da-sec-head zs-stagger" data-delay="1" data-ir="bb3::atelier">
+            <h2 class="da-sec-title">Atelier</h2>
+            <div class="da-sec-code" data-dialect-trigger data-dialect-slot="atelier">draw("doodles") |&gt; listen("music");</div>
+          </div>
+
+          <div class="da-atelier__subrow">
+            <div class="da-piece zs-stagger" data-delay="2" data-ir="call @draw(&quot;doodles&quot;)">
+              <img class="da-piece__sketch" data-doodle-trigger src="./assets/images/creative-workspace-placeholder.png" alt="作業机スケッチ">
+              <span class="da-piece__label">らくがき</span>
+              <span class="da-piece__sub">イラストまとめ → <a href="https://www.pixiv.net/users/10787250" target="_blank" rel="noopener noreferrer">Pixiv ↗</a></span>
+            </div>
+
+            <div class="da-piece zs-stagger" data-delay="3" data-ir="call @listen(&quot;music&quot;)">
+              <div class="da-disc" data-next-track title="クリックで切替"></div>
+              <div class="da-tracks" id="da-tracks-list"></div>
+              <span class="da-piece__sub">
+                <a href="https://open.spotify.com/user/h8r51xd4bpxjvhalfsprn9np3" target="_blank" rel="noopener noreferrer">Spotify ↗</a>
+                ・
+                <a href="https://soundcloud.com/hokutaka" target="_blank" rel="noopener noreferrer">SoundCloud ↗</a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 4: Pages + Links + Classic HP Secrets + Cat -->
+      <section class="zs-scene" id="contact" aria-label="Pages and Links">
+        <div class="zs-inner zs-profile-stack">
+          <div class="da-row-layout zs-stagger" data-delay="1" data-ir="import @pages">
+            <div class="da-sec-head">
+              <h2 class="da-sec-title">Pages</h2>
+              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="pages">import {
+  Blog, Notes, Bookshelf
+};</div>
+            </div>
+            <div class="da-pages-grid">
+              <a class="da-page-link" href="/blog/">
+                <span class="da-page-link__top"><span>Blog</span><span>↗</span></span>
+                <span class="da-page-link__desc">制作ログや考えたことのメモ</span>
+              </a>
+              <a class="da-page-link" href="/notes/">
+                <span class="da-page-link__top"><span>Notes</span><span>↗</span></span>
+                <span class="da-page-link__desc">技術・制作の調査メモ</span>
+              </a>
+              <a class="da-page-link" href="/books/">
+                <span class="da-page-link__top"><span>Bookshelf</span><span>↗</span></span>
+                <span class="da-page-link__desc">読んだ本や積読の本棚</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="da-row-layout zs-stagger" data-delay="2" data-ir="extern @social_links">
+            <div class="da-sec-head">
+              <h2 class="da-sec-title">Links</h2>
+              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="links">use { X, GitHub, Pixiv, Skeb };</div>
+            </div>
+            <div class="da-social-grid">
+              <a class="da-social-item" href="https://x.com/Hokutaka" target="_blank" rel="noopener noreferrer">
+                <span class="da-social-left">
+                  <svg class="da-social-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/></svg>
+                  <span><span class="da-social-name">X (Twitter)</span><span class="da-social-role">日常・連絡先</span></span>
+                </span>
+                <span class="da-social-arrow">↗</span>
+              </a>
+
+              <a class="da-social-item" href="https://github.com/Hokutaka" target="_blank" rel="noopener noreferrer">
+                <span class="da-social-left">
+                  <svg class="da-social-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-4.4 0-8 3.6-8 8 0 3.5 2.3 6.5 5.5 7.6.4.1.5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-1-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1.1.1-2.3 0 0 .7-.2 2.2.8.6-.2 1.3-.3 2-.3s1.4.1 2 .3c1.5-1 2.2-.8 2.2-.8.4 1.2.2 2.1.1 2.3.5.6.8 1.2.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.6.8.6 1.6v2.4c0 .2.1.5.6.4A8.06 8.06 0 0 0 20 11c0-4.4-3.6-8-8-8Z"/></svg>
+                  <span><span class="da-social-name">GitHub</span><span class="da-social-role">コード・個人開発</span></span>
+                </span>
+                <span class="da-social-arrow">↗</span>
+              </a>
+
+              <a class="da-social-item" href="https://www.pixiv.net/users/10787250" target="_blank" rel="noopener noreferrer">
+                <span class="da-social-left">
+                  <svg class="da-social-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 16l5-4 5 4"/><path d="M12 8v6"/></svg>
+                  <span><span class="da-social-name">Pixiv</span><span class="da-social-role">らくがき・イラスト</span></span>
+                </span>
+                <span class="da-social-arrow">↗</span>
+              </a>
+
+              <a class="da-social-item" href="https://skeb.jp/@Hokutaka" target="_blank" rel="noopener noreferrer">
+                <span class="da-social-left">
+                  <svg class="da-social-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.5L15.5 5 19 8.5 8.5 19 4 20Z"/><path d="M13 7.5 16.5 11"/></svg>
+                  <span><span class="da-social-name">Skeb</span><span class="da-social-role">イラストリクエスト</span></span>
+                </span>
+                <span class="da-social-arrow">↗</span>
+              </a>
+
+              <a class="da-social-item" href="https://www.youtube.com/@lililifire" target="_blank" rel="noopener noreferrer">
+                <span class="da-social-left">
+                  <svg class="da-social-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M10.5 9.5v5l4.5-2.5-4.5-2.5Z" fill="currentColor" stroke="none"/></svg>
+                  <span><span class="da-social-name">YouTube</span><span class="da-social-role">チャンネル</span></span>
+                </span>
+                <span class="da-social-arrow">↗</span>
+              </a>
+
+              <a class="da-social-item" href="https://open.spotify.com/user/h8r51xd4bpxjvhalfsprn9np3" target="_blank" rel="noopener noreferrer">
+                <span class="da-social-left">
+                  <svg class="da-social-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.8-.9 5.8-.7 8.2.6"/><path d="M8.8 13.5c2.2-.6 4.6-.5 6.6.5"/><path d="M9.6 16.2c1.6-.4 3.4-.3 4.8.4"/></svg>
+                  <span><span class="da-social-name">Spotify</span><span class="da-social-role">聴いている音楽</span></span>
+                </span>
+                <span class="da-social-arrow">↗</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="zs-end-bar zs-stagger" data-delay="3">
+            <div>
+              <div class="zs-end-meta">
+                🐾 Powered by cats. — <span class="ee-kiriban-trigger" data-kiriban-trigger>// hokutaka.dev</span><span class="ee-white-secret" id="ee-white-secret">// 反転したね？ ↑↑↓↓←→←→BA で弾幕 / 'cerune' で端末</span>
+              </div>
+              <div class="ee-kiriban" id="ee-kiriban">
+                <span>あなたは</span>
+                <button type="button" class="ee-kiriban__digits" id="ee-kiriban-digits" data-kiriban-next>000036</button>
+                <span id="ee-kiriban-note">人目の訪問者です — キリ番踏みました！BBSへ報告してください（※BBSはありません）</span>
+              </div>
+            </div>
+            <div class="zs-end-catwrap">
+              <button type="button" class="ee-cat-gate" id="ee-cat-gate" data-launch-cat>🐾 CAT.EMIT()</button>
+              <svg class="da-cat-svg" data-cat-trigger data-ir="ret @cat (🐾)" viewBox="0 0 84 64" fill="none" aria-label="ねこ">
+                <path class="da-cat-tail" d="M62 46 C73 44, 78 32, 72 24" stroke="#6b66d4" stroke-width="2.8" stroke-linecap="round"/>
+                <ellipse cx="40" cy="44" rx="22" ry="15" fill="#ffffff" stroke="#6b66d4" stroke-width="2.4"/>
+                <path class="da-cat-ear-l" d="M23 30 L19 13 L33 23 Z" fill="#ffffff" stroke="#6b66d4" stroke-width="2.4" stroke-linejoin="round"/>
+                <path class="da-cat-ear-r" d="M55 30 L60 13 L45 23 Z" fill="#ffffff" stroke="#6b66d4" stroke-width="2.4" stroke-linejoin="round"/>
+                <circle cx="39" cy="34" r="16" fill="#ffffff" stroke="#6b66d4" stroke-width="2.4"/>
+                <g class="da-cat-eyes">
+                  <circle cx="33" cy="33" r="2" fill="#6b66d4"/>
+                  <circle cx="45" cy="33" r="2" fill="#6b66d4"/>
+                </g>
+                <path d="M36 38 Q39 40.5 42 38" stroke="#6b66d4" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="28" cy="37" r="2" fill="#f9a8d4" opacity="0.6"/>
+                <circle cx="50" cy="37" r="2" fill="#f9a8d4" opacity="0.6"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <!-- Delicate 5-Scene Story Timeline Bar -->
+    <footer class="zs-timeline" aria-label="シーン進行">
+      <div class="zs-segs">
+        <button type="button" class="zs-seg is-active" data-goto-scene="0">
+          <span class="zs-seg__label">01 Night</span>
+          <span class="zs-seg__track"><span class="zs-seg__fill"></span></span>
+        </button>
+        <button type="button" class="zs-seg" data-goto-scene="1">
+          <span class="zs-seg__label">02 Morning</span>
+          <span class="zs-seg__track"><span class="zs-seg__fill"></span></span>
+        </button>
+        <button type="button" class="zs-seg" data-goto-scene="2">
+          <span class="zs-seg__label">03 Profile</span>
+          <span class="zs-seg__track"><span class="zs-seg__fill"></span></span>
+        </button>
+        <button type="button" class="zs-seg" data-goto-scene="3">
+          <span class="zs-seg__label">04 Atelier</span>
+          <span class="zs-seg__track"><span class="zs-seg__fill"></span></span>
+        </button>
+        <button type="button" class="zs-seg" data-goto-scene="4">
+          <span class="zs-seg__label">05 Links</span>
+          <span class="zs-seg__track"><span class="zs-seg__fill"></span></span>
+        </button>
+      </div>
+      <button type="button" class="zs-play-toggle" id="zs-play-btn" data-toggle-play>⏸ Pause</button>
+    </footer>
+
+    <!-- Hidden Cerune Compiler Shell (invisible until unlocked) -->
+    <section class="ee-shell" id="ee-shell" aria-label="Cerune Compiler Shell">
+      <div class="ee-shell__bar">
+        <span>cerune-shell · 36+ paths &amp; hidden arcade (type 'help')</span>
+        <button type="button" class="ee-shell__close" data-close-shell>esc ×</button>
+      </div>
+      <div class="ee-shell__log" id="ee-shell-log">
+        <div class="ee-shell__line ee-shell__line--ok">Cerune hidden shell ready. Try 'danmaku', 'catgame', 'doodle', 'secret', or 'help'.</div>
+      </div>
+      <form class="ee-shell__form" id="ee-shell-form">
+        <span class="ee-shell__prompt">cerune&gt;</span>
+        <input class="ee-shell__input" id="ee-shell-input" type="text" autocomplete="off" spellcheck="false" placeholder="danmaku / catgame / doodle / secret / emit wat / verify">
+      </form>
+    </section>
   </div>
+
+  <script type="module" src="./assets/js/home.js"></script>
 </body>
 </html>
