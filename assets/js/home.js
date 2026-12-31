@@ -28,7 +28,7 @@ const DIALECTS = [
       "}"
     ].join("\n"),
     about: 'let dev: infer = ["Web", "CAD"];\nlet lab: infer = ["Compiler", "Wasm"];',
-    works: "export {\n  Whitebase, Cerune, Tint\n};",
+    works: "export { Whitebase, Cerune, Tint };",
     atelier: 'draw("doodles") |> listen("music");',
     pages: "import {\n  Blog, Notes, Bookshelf\n};",
     links: "use { X, GitHub, Pixiv, Skeb };"

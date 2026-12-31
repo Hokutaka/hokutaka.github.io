@@ -119,30 +119,28 @@
           <div class="da-row-layout zs-stagger" id="about" data-delay="1" data-ir="%about: infer = struct">
             <div class="da-sec-head">
               <h2 class="da-sec-title">About</h2>
-              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="about">let dev: infer = ["Web", "CAD"];
-let lab: infer = ["Compiler", "Wasm"];</div>
             </div>
             <div class="da-tag-groups">
               <div class="da-tag-row">
-                <span class="da-tag-key">Development</span>
+                <span class="da-tag-key">Dev</span>
                 <div class="da-tags">
-                  <span class="da-tag">Web / Business Apps</span>
-                  <span class="da-tag">Embedded Systems</span>
+                  <span class="da-tag">Web</span>
+                  <span class="da-tag">組み込み</span>
                   <span class="da-tag">3D / CAD</span>
                 </div>
               </div>
               <div class="da-tag-row">
-                <span class="da-tag-key">Exploration</span>
+                <span class="da-tag-key">Lab</span>
                 <div class="da-tags">
-                  <span class="da-tag">Programming Languages / Compilers</span>
-                  <span class="da-tag">Runtime / Code Generation</span>
-                  <span class="da-tag">WebAssembly / Low-level</span>
+                  <span class="da-tag">コンパイラ</span>
+                  <span class="da-tag">処理系</span>
+                  <span class="da-tag">Wasm</span>
                 </div>
               </div>
               <div class="da-tag-row">
-                <span class="da-tag-key">Likes</span>
+                <span class="da-tag-key">Like</span>
                 <div class="da-tags">
-                  <span class="da-tag">FINAL FANTASY XIV</span>
+                  <span class="da-tag">FF14</span>
                   <span class="da-tag">東方Project</span>
                   <span class="da-tag">らくがき</span>
                 </div>
@@ -153,14 +151,11 @@ let lab: infer = ["Compiler", "Wasm"];</div>
           <div class="da-row-layout zs-stagger" id="works" data-delay="2" data-ir="export @works (36 paths)">
             <div class="da-sec-head">
               <h2 class="da-sec-title">Works</h2>
-              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="works">export {
-  Whitebase, Cerune, Tint
-};</div>
+              <div class="da-sec-code" data-dialect-trigger data-dialect-slot="works">export { Whitebase, Cerune, Tint };</div>
             </div>
             <div class="da-works-list">
               <article class="da-work">
                 <div>
-                  <span class="da-work__kind">Compute Lab</span>
                   <h3 class="da-work__name">Whitebase</h3>
                   <p class="da-work__desc">Rust・C++・Assemblyなどの実装や実行経路を比較し、計算処理と技術の境界を観察する実験リポジトリ。</p>
                 </div>
@@ -172,20 +167,17 @@ let lab: infer = ["Compiler", "Wasm"];</div>
 
               <article class="da-work">
                 <div>
-                  <span class="da-work__kind">Programming Language</span>
                   <h3 class="da-work__name">Cerune</h3>
                   <p class="da-work__desc">静的型付けの実験用プログラミング言語。IR・MIR・SSA・VMや複数のコード生成バックエンドを開発しています。</p>
                 </div>
                 <div class="da-work__links">
                   <a class="da-link-pill" href="https://github.com/Cerune-Lang/Cerune" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
                   <a class="da-link-pill" href="https://cerune.hokutaka.dev/" target="_blank" rel="noopener noreferrer">ドキュメント ↗</a>
-                  <a class="da-link-pill" href="https://github.com/Cerune-Lang" target="_blank" rel="noopener noreferrer">Organization ↗</a>
                 </div>
               </article>
 
               <article class="da-work">
                 <div>
-                  <span class="da-work__kind">Compiler Visualization</span>
                   <h3 class="da-work__name">Tint*</h3>
                   <p class="da-work__desc">Ceruneのコード生成過程を可視化・観測する環境。デスクトップとブラウザから変換の流れを探れます。</p>
                 </div>
