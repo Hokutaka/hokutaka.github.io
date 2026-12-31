@@ -1,4 +1,5 @@
 import { createArcadeHub } from "./cerune-arcade.js";
+import { initStarSeeker } from "./star-seeker.js";
 
 const THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 
@@ -211,6 +212,7 @@ let wheelCooldown = 0;
 let triggerSparkBurst = null;
 let director = null;
 let arcade = null;
+let starSeeker = null;
 let toastTimer = null;
 let keyBuffer = "";
 let keyBufferTimer = null;
@@ -507,11 +509,6 @@ async function mountStarfield(container) {
   window.addEventListener("pointermove", (e) => {
     targetX = (e.clientX / window.innerWidth - 0.5) * 0.45;
     targetY = -(e.clientY / window.innerHeight - 0.5) * 0.25;
-    const art = document.querySelector(".zs-morning-art");
-    if (art && state.sceneIdx === 1) {
-      art.style.setProperty("--mx", `${(targetX * 14).toFixed(1)}px`);
-      art.style.setProperty("--my", `${(-targetY * 10).toFixed(1)}px`);
-    }
   }, { passive: true });
 
   // Gentle mobile tilt (DeviceOrientation) parallax when supported
@@ -519,11 +516,6 @@ async function mountStarfield(container) {
     if (typeof e.gamma !== "number" || typeof e.beta !== "number") return;
     targetX = Math.max(-0.55, Math.min(0.55, e.gamma / 42));
     targetY = Math.max(-0.35, Math.min(0.35, (e.beta - 45) / 55));
-    const art = document.querySelector(".zs-morning-art");
-    if (art && state.sceneIdx === 1) {
-      art.style.setProperty("--mx", `${(targetX * 16).toFixed(1)}px`);
-      art.style.setProperty("--my", `${(-targetY * 10).toFixed(1)}px`);
-    }
   }, { passive: true });
 
   window.addEventListener("resize", () => {
@@ -1216,6 +1208,7 @@ function exposeDevToolsAPI() {
         "cerune.xray()       — IR / 出自透視モード ('x')\n" +
         "cerune.dialect()    — 4種のフロントエンド文法切替\n" +
         "cerune.emit('wat')  — 夜空の出力経路を変更\n" +
+        "cerune.sakuga()     — 24fps 作画タイムシート操作バー\n" +
         "cerune.kiriban()    — キリ番アクセスカウンター",
         "color:#8ee0fc;font-weight:bold;font-size:13px",
         "color:#cbd5e1;font-family:monospace"
@@ -1233,6 +1226,7 @@ function exposeDevToolsAPI() {
     verify: () => { openShell(true); runCeruneCommand("verify"); },
     paths: () => { openShell(true); runCeruneCommand("paths"); },
     kiriban: () => { director?.goToScene(4); showKiriban(false); },
+    sakuga: () => starSeeker?.openSakuga(),
     white: () => cycleWhite200(),
     cats: () => spawnPawParade()
   };
@@ -1437,6 +1431,7 @@ function init() {
 
   const initialScene = resolveHashScene() ?? 0;
   director = startDirector(initialScene);
+  starSeeker = initStarSeeker();
   mountStarfield(document.getElementById("zs-three"));
 }
 

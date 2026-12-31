@@ -8,9 +8,9 @@ layout: default
       <h1 class="post__title" id="book-title">{{ page.title | escape }}</h1>
       <p class="post__meta">
         {% if page.author %}{{ page.author | escape }}{% endif %}
-        {% if page.category %} ／ {{ page.category | escape }}{% endif %}
-        {% if page.owned == true %} ／ 所蔵{% endif %}
-        {% if page.status %} ／ {% case page.status %}{% when 'unread' %}積読{% when 'reading' %}読書中{% when 'read' %}読了{% when 'reread' %}再読したい{% else %}{{ page.status | escape }}{% endcase %}{% endif %}
+        {% if page.category %} · {{ page.category | escape }}{% endif %}
+        {% if page.owned == true %} · 所蔵{% endif %}
+        {% if page.status %} · {% case page.status %}{% when 'unread' %}積読{% when 'reading' %}読書中{% when 'read' %}読了{% when 'reread' %}再読したい{% else %}{{ page.status | escape }}{% endcase %}{% endif %}
       </p>
     </header>
     {% assign book_body = content | strip %}

@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Notes
-description: "広告・動画制作やプログラミングの調査・実装メモ。"
+description: "プログラミングや技術調査の作業メモ。"
 permalink: /notes/
 ---
 <section class="blog-index" aria-labelledby="notes-title">
@@ -11,12 +11,10 @@ permalink: /notes/
       <h1 class="blog-index__title" id="notes-title">Notes</h1>
       <p class="blog-index__lead">
         必要なときに調べ、試し、読み直して更新するためのノート。<br>
-        動画制作・生成AI・広告配信の調査や、プログラミングの実装メモを整理しています。
+        プログラミングや技術調査のメモを整理しています。
       </p>
-      <p class="blog-index__lead">
-        記事は完成済みの解説ではなく、継続的に更新する作業メモです。
-        一部はAIによる下書き・整理を利用しています。未検証の内容があるため、
-        実務で使う際は各記事の更新日、確認状況、公式の一次資料を確認してください。
+      <p class="blog-index__lead blog-index__lead--note">
+        記事は継続的に更新する作業メモです。一部はAIによる下書き・整理を含み未検証の内容もあるため、実務で使う際は更新日・確認状況・公式の一次資料をご確認ください。
       </p>
     </header>
 
@@ -24,22 +22,23 @@ permalink: /notes/
     {% if notes.size > 0 %}
     <div class="notes-filters" data-notes-filters role="group" aria-label="タグで絞り込み" hidden>
       <button type="button" data-notes-filter="all" aria-pressed="true">すべて</button>
-      <button type="button" data-notes-filter="video" aria-pressed="false">動画</button>
       <button type="button" data-notes-filter="program" aria-pressed="false">プログラム</button>
+      <button type="button" data-notes-filter="memo" aria-pressed="false">メモ</button>
     </div>
     <ul class="blog-list" id="notes-list">
       {% for note in notes %}
       <li class="blog-list__item" data-note-tags="{{ note.tags | join: ',' | escape }}">
         <a href="{{ note.url | relative_url }}">
-          <span class="blog-list__date">{{ note.updated_at | default: '更新日未設定' }}</span>
+          <span class="blog-list__date">{{ note.updated_at | default: '更新日未設定' | replace: '-', '.' }}</span>
           <span class="blog-list__title">{{ note.title | escape }}</span>
           {% if note.tags.size > 0 %}
           <span class="notes-list__tags">
             {% for tag in note.tags %}
             <span class="notes-tag">
               {% case tag %}
-                {% when 'video' %}動画
                 {% when 'program' %}プログラム
+                {% when 'memo' %}メモ
+                {% when 'video' %}動画
                 {% else %}{{ tag | escape }}
               {% endcase %}
             </span>

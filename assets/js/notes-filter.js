@@ -7,7 +7,7 @@
   const buttons = Array.from(filters.querySelectorAll("[data-notes-filter]"));
   const notes = Array.from(list.querySelectorAll("[data-note-tags]"));
   const empty = document.querySelector("#notes-filter-empty");
-  const supported = new Set(["all", "video", "program"]);
+  const supported = new Set(["all", "program", "memo", "video"]);
 
   function currentTag() {
     const tag = window.location.hash.slice(1);
