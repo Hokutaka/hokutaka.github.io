@@ -48,6 +48,7 @@
     <div class="zs-sky zs-sky--atelier" aria-hidden="true"></div>
     <div class="zs-three" id="zs-three" aria-hidden="true"></div>
     <div class="zs-horizon" aria-hidden="true"></div>
+    <div class="zs-dawn-flash" id="zs-dawn-flash" aria-hidden="true"></div>
 
     <!-- Fixed Minimal Top Header -->
     <header class="zs-header">
@@ -361,6 +362,18 @@ let lab: infer = ["Compiler", "Wasm"];</div>
       </div>
       <div class="ee-shell__log" id="ee-shell-log">
         <div class="ee-shell__line ee-shell__line--ok">Cerune hidden shell ready. Try 'danmaku', 'catgame', 'doodle', 'secret', or 'help'.</div>
+      </div>
+      <div class="ee-shell__chips" aria-label="クイックコマンド">
+        <button type="button" class="ee-chip" data-shell-cmd="danmaku">⚡ danmaku</button>
+        <button type="button" class="ee-chip" data-shell-cmd="catgame">🐾 catgame</button>
+        <button type="button" class="ee-chip" data-shell-cmd="doodle">✎ doodle</button>
+        <button type="button" class="ee-chip" data-shell-cmd="secret">✦ secret</button>
+        <button type="button" class="ee-chip" data-shell-cmd="emit wat">emit wat</button>
+        <button type="button" class="ee-chip" data-shell-cmd="verify">verify</button>
+        <button type="button" class="ee-chip" data-shell-cmd="xray">xray</button>
+        <button type="button" class="ee-chip" data-shell-cmd="paths">paths+</button>
+        <button type="button" class="ee-chip" data-shell-cmd="du">du</button>
+        <button type="button" class="ee-chip" data-shell-cmd="white">white</button>
       </div>
       <form class="ee-shell__form" id="ee-shell-form">
         <span class="ee-shell__prompt">cerune&gt;</span>

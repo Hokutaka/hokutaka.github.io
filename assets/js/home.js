@@ -514,6 +514,18 @@ async function mountStarfield(container) {
     }
   }, { passive: true });
 
+  // Gentle mobile tilt (DeviceOrientation) parallax when supported
+  window.addEventListener("deviceorientation", (e) => {
+    if (typeof e.gamma !== "number" || typeof e.beta !== "number") return;
+    targetX = Math.max(-0.55, Math.min(0.55, e.gamma / 42));
+    targetY = Math.max(-0.35, Math.min(0.35, (e.beta - 45) / 55));
+    const art = document.querySelector(".zs-morning-art");
+    if (art && state.sceneIdx === 1) {
+      art.style.setProperty("--mx", `${(targetX * 16).toFixed(1)}px`);
+      art.style.setProperty("--my", `${(-targetY * 10).toFixed(1)}px`);
+    }
+  }, { passive: true });
+
   window.addEventListener("resize", () => {
     const nw = Math.max(container.clientWidth, 240);
     const nh = Math.max(container.clientHeight, 240);
@@ -716,6 +728,7 @@ function openShell(open) {
   if (!shell) return;
   state.shellOpen = typeof open === "boolean" ? open : !state.shellOpen;
   shell.classList.toggle("is-open", state.shellOpen);
+  document.body.classList.toggle("ee-shell-open", state.shellOpen);
   if (state.shellOpen) {
     if (arcade) arcade.unlockSecret("shell");
     const inp = document.getElementById("ee-shell-input");
@@ -963,10 +976,24 @@ function startDirector(initialScene = 0) {
     }
   }
 
-  function goToScene(idx) {
-    state.sceneIdx = (idx + SCENES.length) % SCENES.length;
+  function triggerDawnBloom() {
+    const flash = document.getElementById("zs-dawn-flash");
+    if (!flash) return;
+    flash.classList.remove("is-bloom");
+    void flash.offsetWidth;
+    flash.classList.add("is-bloom");
+  }
+
+  function goToScene(idx, dirHint = null) {
+    const prevIdx = state.sceneIdx;
+    const nextIdx = (idx + SCENES.length) % SCENES.length;
+    const dir = dirHint || (nextIdx < prevIdx && !(prevIdx === SCENES.length - 1 && nextIdx === 0) ? "prev" : "next");
+    const stageEl = document.getElementById("zs-stage");
+    if (stageEl) stageEl.setAttribute("data-dir", dir);
+    state.sceneIdx = nextIdx;
     sceneElapsed = 0;
     applySceneDOM();
+    if (prevIdx === 0 && nextIdx === 1) triggerDawnBloom();
     resetScroll();
   }
 
@@ -1035,6 +1062,54 @@ function startDirector(initialScene = 0) {
     if (now < wheelCooldown) return;
     wheelCooldown = now + 720;
     goToScene(state.sceneIdx + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: true });
+
+  // Mobile Touch Swipe Scene Switching + Night Sky Finger Starlight Trail!
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchStartTime = 0;
+  let lastTrailAt = 0;
+
+  window.addEventListener("touchstart", (e) => {
+    if (state.shellOpen || state.overlayOpen || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+    touchStartTime = performance.now();
+  }, { passive: true });
+
+  window.addEventListener("touchmove", (e) => {
+    if (state.sceneIdx !== 0 || state.shellOpen || state.overlayOpen || e.touches.length !== 1) return;
+    const now = performance.now();
+    if (now - lastTrailAt < 55) return;
+    lastTrailAt = now;
+    const t = e.touches[0];
+    if (triggerSparkBurst) {
+      triggerSparkBurst(0x8ee0fc, 7, 0.02, t.clientX / window.innerWidth, t.clientY / window.innerHeight);
+    }
+    if (Math.random() < 0.22) {
+      const tok = document.createElement("div");
+      tok.className = "ee-token-pop";
+      tok.textContent = SKY_TOKENS[Math.floor(Math.random() * SKY_TOKENS.length)];
+      tok.style.left = `${t.clientX}px`;
+      tok.style.top = `${t.clientY}px`;
+      document.body.appendChild(tok);
+      setTimeout(() => tok.remove(), 1100);
+    }
+  }, { passive: true });
+
+  window.addEventListener("touchend", (e) => {
+    if (state.shellOpen || state.overlayOpen || !touchStartTime || e.changedTouches.length !== 1) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    const dt = performance.now() - touchStartTime;
+    touchStartTime = 0;
+    // Horizontal swipe (> 54px and clearly horizontal so vertical scrolling never misfires)
+    if (dt < 650 && Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (dx < 0) goToScene(state.sceneIdx + 1, "next");
+      else goToScene(state.sceneIdx - 1, "prev");
+    }
   }, { passive: true });
 
   window.addEventListener("hashchange", () => {
@@ -1185,6 +1260,22 @@ function bindEvents() {
 
   document.addEventListener("dblclick", (e) => {
     if (e.target.closest("[data-doodle-trigger]")) arcade?.launchDoodleCompiler();
+    if (e.target.closest("#zs-sky-phase")) openShell(true);
+  });
+
+  // Mobile-friendly Long-Press (600ms) on "Hokutaka" opens hidden Cerune Shell!
+  let longPressTimer = null;
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("[data-title-egg]")) {
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        openShell(true);
+        showToast("cerune shell unlocked // タップでコマンド実行できます");
+      }, 600);
+    }
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
+    document.addEventListener(ev, () => clearTimeout(longPressTimer));
   });
 
   document.addEventListener("submit", (e) => {
@@ -1199,9 +1290,21 @@ function bindEvents() {
   });
 
   document.addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-shell-cmd]");
+    if (chip) {
+      runCeruneCommand(chip.getAttribute("data-shell-cmd"));
+      return;
+    }
     if (e.target.closest("[data-close-shell]")) { openShell(false); return; }
     if (e.target.closest("[data-secret-star]")) { arcade?.launchDanmaku(); return; }
     if (e.target.closest("[data-launch-cat]")) { arcade?.launchCatGame(); return; }
+
+    if (e.target.closest("#ee-white-secret")) {
+      const ws = document.getElementById("ee-white-secret");
+      if (ws) ws.classList.add("is-revealed");
+      arcade?.unlockSecret("white_text", "✦ 反転テキストを見つけた！（↑↑↓↓←→←→BA も試してみて）");
+      return;
+    }
 
     if (e.target.closest("[data-kiriban-trigger]")) {
       state.kiribanClicks += 1;

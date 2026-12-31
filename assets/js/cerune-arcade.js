@@ -27,7 +27,7 @@ export const SECRET_DEX = [
     id: "shell",
     title: "隠しコンパイラ端末",
     clue: "言語の名前をそのまま唱えると扉が開く。",
-    spoiler: "ページのどこかで 'cerune' とタイプ（または : キー）"
+    spoiler: "'cerune' とタイプ / : キー / モバイルは Hokutaka 長押し"
   },
   {
     id: "decompile",
@@ -45,7 +45,7 @@ export const SECRET_DEX = [
     id: "white_text",
     title: "反転の呪文",
     clue: "昔の個人HPといえば、背景と同じ色の隠し文字。",
-    spoiler: "05 Links 下部の '// hokutaka.dev' の右側をドラッグ選択"
+    spoiler: "05 Links 下部の '// hokutaka.dev' の右側をドラッグ選択（またはタップ）"
   },
   {
     id: "kiriban",
@@ -497,8 +497,9 @@ export function createArcadeHub(hooks) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
-    canvas.style.width = `${W}px`;
-    canvas.style.height = `${H}px`;
+    canvas.style.width = "100%";
+    canvas.style.maxWidth = `${W}px`;
+    canvas.style.height = "auto";
     ctx.scale(dpr, dpr);
 
     const scoreEl = root.querySelector("#dm-score");
@@ -683,13 +684,14 @@ export function createArcadeHub(hooks) {
     const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
     const onMove = (e) => {
       const rect = canvas.getBoundingClientRect();
+      const touchOffsetY = e.pointerType === "touch" ? -38 : 0;
       pointerX = ((e.clientX - rect.left) / rect.width) * W;
-      pointerY = ((e.clientY - rect.top) / rect.height) * H;
+      pointerY = ((e.clientY - rect.top) / rect.height) * H + touchOffsetY;
       pointerActive = true;
     };
     const onDown = (e) => {
       if (e.button === 2) { e.preventDefault(); triggerBomb(); return; }
-      mouseFocus = true;
+      if (e.pointerType !== "touch") mouseFocus = true;
       onMove(e);
     };
     const onUp = () => { mouseFocus = false; };
@@ -1089,8 +1091,9 @@ export function createArcadeHub(hooks) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
-    canvas.style.width = `${W}px`;
-    canvas.style.height = `${H}px`;
+    canvas.style.width = "100%";
+    canvas.style.maxWidth = `${W}px`;
+    canvas.style.height = "auto";
     ctx.scale(dpr, dpr);
 
     const scoreEl = root.querySelector("#ct-score");
@@ -1607,8 +1610,9 @@ export function createArcadeHub(hooks) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * dpr;
     canvas.height = H * dpr;
-    canvas.style.width = `${W}px`;
-    canvas.style.height = `${H}px`;
+    canvas.style.width = "100%";
+    canvas.style.maxWidth = `${W}px`;
+    canvas.style.height = "auto";
     ctx.scale(dpr, dpr);
 
     const codeEl = root.querySelector("#dd-code");
