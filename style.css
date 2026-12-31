@@ -690,26 +690,24 @@ button:focus-visible {
   }
 
   .header__inner {
-    padding: 10px 14px;
-    gap: 6px;
-    flex-wrap: wrap;
+    padding: 12px 16px;
+    gap: 12px;
+    flex-wrap: nowrap;
+  }
+
+  .logo {
+    font-size: 13px;
   }
 
   .navigation {
-    width: 100%;
+    width: auto;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 9px;
-    font-size: 10.5px;
-    letter-spacing: 0.01em;
-    padding-bottom: 2px;
+    gap: 14px;
+    font-size: 13px;
+    letter-spacing: 0.02em;
   }
 
-  .navigation::-webkit-scrollbar {
-    display: none;
-  }
-
+  .navigation a[href^="/#"],
   .navigation__sep {
     display: none;
   }
@@ -717,6 +715,7 @@ button:focus-visible {
   .navigation a {
     flex-shrink: 0;
     white-space: nowrap;
+    padding: 4px 0;
   }
 
   .blog-index,
@@ -724,19 +723,87 @@ button:focus-visible {
     padding: 28px 18px 56px;
   }
 
+  .blog-index__lead {
+    font-size: 15px;
+    line-height: 1.9;
+  }
+
+  .blog-index__lead--note {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .notes-filters button {
+    font-size: 14px;
+    padding: 6px 0;
+  }
+
   .blog-list__item a {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 4px 12px;
-    padding: 13px 4px 13px 12px;
+    padding: 15px 4px 15px 12px;
     margin-left: 0;
   }
 
   .blog-list__date {
+    grid-column: 1 / -1;
+    grid-row: 1;
     min-width: auto;
+    font-size: 12.5px;
+  }
+
+  .blog-list__title {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+
+  .blog-list__arrow {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 14px;
+  }
+
+  .notes-list__tags {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 2px;
+  }
+
+  .notes-tag {
+    font-size: 12px;
+  }
+
+  .post__meta {
+    font-size: 13px;
+  }
+
+  .post__notice {
+    font-size: 13.5px;
+  }
+
+  .post__body {
+    font-size: 16px;
+    line-height: 2;
+  }
+
+  .post__body pre code {
+    font-size: 13.5px;
+  }
+
+  .post__back a {
+    font-size: 13.5px;
   }
 
   .sub-footer {
-    padding: 20px 18px 28px;
+    padding: 22px 18px 30px;
+  }
+
+  .sub-footer__inner {
+    font-size: 12.5px;
   }
 }
 
