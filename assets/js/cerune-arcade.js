@@ -11,66 +11,16 @@ const STORAGE_KEY = "hokutaka_cerune_secrets_v1";
 const SCORE_KEY = "hokutaka_cerune_scores_v1";
 
 export const SECRET_DEX = [
-  {
-    id: "dialect",
-    title: "一言語とは？",
-    clue: "ソースコードは見た目が変わっても意味は同じ。",
-    spoiler: "夜空や各セクション左側の Cerune コードをクリック"
-  },
-  {
-    id: "xray",
-    title: "出自の観測者",
-    clue: "このページも何かの IR から Lowering されているらしい。",
-    spoiler: "キーボードの [x] キー、または左上のロゴを3回クリック"
-  },
-  {
-    id: "shell",
-    title: "隠しコンパイラ端末",
-    clue: "言語の名前をそのまま唱えると扉が開く。",
-    spoiler: "'cerune' とタイプ / : キー / モバイルは Hokutaka 長押し"
-  },
-  {
-    id: "decompile",
-    title: "0x686f6b75",
-    clue: "夜空に浮かぶ名前を何度も叩くと中身が見える。",
-    spoiler: "01 Night の 'Hokutaka' を5回クリック"
-  },
-  {
-    id: "secret_track",
-    title: "68 GiB Mix",
-    clue: "回り続けるレコードには隠された4曲目がある。",
-    spoiler: "04 Atelier のレコードを4回クリック"
-  },
-  {
-    id: "white_text",
-    title: "反転の呪文",
-    clue: "昔の個人HPといえば、背景と同じ色の隠し文字。",
-    spoiler: "05 Links 下部の '// hokutaka.dev' の右側をドラッグ選択（またはタップ）"
-  },
-  {
-    id: "kiriban",
-    title: "伝説のキリ番",
-    clue: "個人サイトのフッターには訪問者数がつきもの。",
-    spoiler: "05 Links の '// hokutaka.dev' を3回クリック（または kiriban）"
-  },
-  {
-    id: "game_danmaku",
-    title: "弾幕最適化：DEAD CODE BULLET",
-    clue: "上上下下…あるいは夜空の隅で微かに瞬く星。",
-    spoiler: "コナミコマンド (↑↑↓↓←→←→BA) / 夜空右上の隠し星 / danmaku"
-  },
-  {
-    id: "game_cat",
-    title: "猫の星屑キャッチ：CAT.EMIT()",
-    clue: "ねこを何度も撫でると、肉球の先に遊び場が現れる。",
-    spoiler: "05 Links のねこを5回クリックして出た 🐾 を押す / catgame"
-  },
-  {
-    id: "game_doodle",
-    title: "星座コンパイラ：DOODLE → CERUNE",
-    clue: "アトリエのスケッチブックは、ただの飾りじゃない。",
-    spoiler: "04 Atelier のスケッチブックをダブルクリック / doodle"
-  }
+  { id: "dialect",      title: "一言語とは？" },
+  { id: "xray",         title: "出自の観測者" },
+  { id: "shell",        title: "cerune shell" },
+  { id: "decompile",    title: "0x686f6b75" },
+  { id: "secret_track", title: "68 GiB Mix" },
+  { id: "white_text",   title: "反転文字" },
+  { id: "kiriban",      title: "キリ番" },
+  { id: "game_danmaku", title: "DEAD CODE BULLET" },
+  { id: "game_cat",     title: "CAT.EMIT()" },
+  { id: "game_doodle",  title: "DOODLE → CERUNE" }
 ];
 
 function midiToFreq(midi) {
@@ -259,39 +209,17 @@ export function createArcadeHub(hooks) {
   let activeCleanup = null;
   let activeModalId = null;
 
-  function renderFoundPill() {
-    let pill = document.getElementById("ee-dex-pill");
-    if (!pill) {
-      pill = document.createElement("button");
-      pill.id = "ee-dex-pill";
-      pill.type = "button";
-      pill.className = "ee-dex-pill";
-      pill.addEventListener("click", () => openSecretRoom());
-      document.body.appendChild(pill);
-    }
-    const count = found.size;
-    const total = SECRET_DEX.length;
-    pill.style.display = count > 0 ? "inline-flex" : "none";
-    pill.classList.toggle("is-complete", count >= total);
-    pill.innerHTML = count >= total
-      ? `✦ SELF-HOSTED (${count}/${total})`
-      : `✦ ${count} / ${total}`;
-  }
-
-  function unlockSecret(id, customMsg = null) {
+  function unlockSecret(id) {
     const entry = SECRET_DEX.find((s) => s.id === id);
     if (!entry) return false;
     const isFirst = !found.has(id);
     if (isFirst) {
       found.add(id);
       saveFoundSet(found);
-      sfx.unlock();
-      renderFoundPill();
+      if (id !== "dialect") sfx.unlock();
       if (found.size === SECRET_DEX.length) {
-        hooks.showToast(`✦ 全${SECRET_DEX.length}種の隠し要素をコンプリート！ SELF-HOSTED COMPLETE`, 4400);
+        hooks.showToast(`✦ ${SECRET_DEX.length}/${SECRET_DEX.length} SELF-HOSTED`, 3600);
         if (hooks.triggerSparkBurst) hooks.triggerSparkBurst(0x7ef2be, 95, 0.08);
-      } else {
-        hooks.showToast(customMsg || `✦ 隠し要素を発見 (${found.size}/${SECRET_DEX.length}): ${entry.title}`, 3000);
       }
     }
     return isFirst;
@@ -300,7 +228,6 @@ export function createArcadeHub(hooks) {
   function resetSecrets() {
     found.clear();
     saveFoundSet(found);
-    renderFoundPill();
   }
 
   function closeModal() {
@@ -328,7 +255,7 @@ export function createArcadeHub(hooks) {
         <header class="ee-arcade-head">
           <div>
             <div class="ee-arcade-title">${title}</div>
-            <div class="ee-arcade-sub">${subtitle}</div>
+            ${subtitle ? `<div class="ee-arcade-sub">${subtitle}</div>` : ""}
           </div>
           <div class="ee-arcade-actions">
             <button type="button" class="ee-arcade-btn" data-ee-mute title="サウンド切替">${sfx.muted ? "🔇 Mute" : "🔊 BGM/SFX"}</button>
@@ -368,48 +295,45 @@ export function createArcadeHub(hooks) {
         }
       }, i * 320);
     }
-    hooks.showToast("✦ CERUNE SELF-HOSTED // 36/36 paths verified · 🐾 Powered by cats.", 4600);
+    hooks.showToast("✦ SELF-HOSTED", 3200);
   }
 
   function openSecretRoom() {
     const scores = loadScores();
     const count = found.size;
     const total = SECRET_DEX.length;
-    const rankStr = scores.danmakuRank ? ` · RANK ${scores.danmakuRank}` : "";
+    const rankStr = scores.danmakuRank ? ` · ${scores.danmakuRank}` : "";
 
     const html = `
       <div class="ee-room">
         <div class="ee-room-hero">
           <div class="ee-room-toprow">
-            <div>
-              <div class="ee-room-badge">${count >= total ? "✦ SELF-HOSTED COMPLETE" : `DISCOVERED ${count} / ${total}`}</div>
-              <p class="ee-room-note">昔の個人HPにあった「秘密の部屋」。未発見のヒント欄は<strong>ドラッグ反転</strong>で読めます。</p>
-            </div>
+            <div class="ee-room-badge">${count >= total ? "✦ SELF-HOSTED" : `${count} / ${total}`}</div>
             <div class="ee-soundtest">
-              <span class="ee-soundtest__lbl">♪ SOUND TEST</span>
-              <button type="button" class="ee-arcade-btn" data-bgm="danmaku">弾幕BGM</button>
-              <button type="button" class="ee-arcade-btn" data-bgm="cozy">ねこBGM</button>
+              <span class="ee-soundtest__lbl">♪</span>
+              <button type="button" class="ee-arcade-btn" data-bgm="danmaku">A</button>
+              <button type="button" class="ee-arcade-btn" data-bgm="cozy">B</button>
               <button type="button" class="ee-arcade-btn" data-bgm="stop">■</button>
             </div>
           </div>
 
           <div class="ee-room-launchers">
             <button type="button" class="ee-launch-btn" data-launch="danmaku">
-              <span>⚡ DEAD CODE BULLET</span>
-              <small>東方風弾幕 · BEST ${scores.danmaku || 0}${rankStr}</small>
+              <span>DEAD CODE BULLET</span>
+              <small>BEST ${scores.danmaku || 0}${rankStr}</small>
             </button>
             <button type="button" class="ee-launch-btn" data-launch="cat">
-              <span>🐾 CAT.EMIT()</span>
-              <small>ねこキャッチ · BEST ${scores.cat || 0}</small>
+              <span>CAT.EMIT()</span>
+              <small>BEST ${scores.cat || 0}</small>
             </button>
             <button type="button" class="ee-launch-btn" data-launch="doodle">
-              <span>✎ DOODLE → CERUNE</span>
-              <small>星座お絵かきコンパイラ</small>
+              <span>DOODLE → CERUNE</span>
+              <small>canvas</small>
             </button>
           </div>
           ${count >= total ? `
             <button type="button" class="ee-launch-btn ee-launch-btn--gold" data-launch="credits">
-              ✦ 真・夜明け（SELF-HOSTED 祝福花火を見る）
+              ✦ fireworks
             </button>
           ` : ""}
         </div>
@@ -421,11 +345,9 @@ export function createArcadeHub(hooks) {
               <div class="ee-dex-item ${ok ? "is-found" : ""}">
                 <div class="ee-dex-item__head">
                   <span class="ee-dex-num">#${String(idx + 1).padStart(2, "0")}</span>
-                  <span class="ee-dex-name">${ok ? item.title : "？？？"}</span>
-                  <span class="ee-dex-state">${ok ? "✔ FOUND" : "LOCKED"}</span>
+                  <span class="ee-dex-name">${ok ? item.title : "???"}</span>
+                  <span class="ee-dex-state">${ok ? "✔" : ""}</span>
                 </div>
-                <p class="ee-dex-clue">${item.clue}</p>
-                <div class="ee-dex-spoiler" title="ドラッグ反転でヒントを表示">${item.spoiler}</div>
               </div>
             `;
           }).join("")}
@@ -435,8 +357,8 @@ export function createArcadeHub(hooks) {
 
     const root = mountModal(
       "secret_room",
-      "✦ SECRET ROOM // 秘密の部屋",
-      "hokutaka.dev — hidden personal homepage archive",
+      "✦ SECRET ROOM",
+      "",
       html
     );
 
@@ -470,8 +392,8 @@ export function createArcadeHub(hooks) {
 
     const root = mountModal(
       "danmaku",
-      "CERUNE: DEAD CODE BULLET",
-      "移動: マウス or 矢印/WASD ｜ 低速＆ビット収束: Shift/左クリック ｜ DCEボム: X/右クリック",
+      "DEAD CODE BULLET",
+      "Move: Mouse / Arrows · Focus: Shift · Bomb: X",
       `
         <div class="ee-game-wrap">
           <div class="ee-hud">
@@ -1065,8 +987,8 @@ export function createArcadeHub(hooks) {
 
     const root = mountModal(
       "cat",
-      "CAT.EMIT() — 星屑コンパイル・キャッチ",
-      "移動: マウス or ←/→ ｜ fn・ssa・🐾・Tint* をキャッチ！ UB と 68GiB は避けよう",
+      "CAT.EMIT()",
+      "Move: Mouse / ←→",
       `
         <div class="ee-game-wrap">
           <div class="ee-hud">
@@ -1566,8 +1488,8 @@ export function createArcadeHub(hooks) {
 
     const root = mountModal(
       "doodle",
-      "DOODLE → CERUNE // 星座お絵かきコンパイラ",
-      "滑らかなベジェ線でらくがき → Source / SSA / WAT へリアルタイム変換し、01 Night の夜空に星座を浮かべられます！",
+      "DOODLE → CERUNE",
+      "Source / SSA / WAT",
       `
         <div class="ee-doodle-wrap">
           <div class="ee-doodle-tools">
@@ -1599,7 +1521,7 @@ export function createArcadeHub(hooks) {
               <button type="button" class="ee-doodle-tab" data-tab="ssa">SSA IR</button>
               <button type="button" class="ee-doodle-tab" data-tab="wat">WAT (Wasm)</button>
             </div>
-            <pre class="ee-doodle-code" id="dd-code">// キャンバスに描くと自動で Cerune コードへ変換されます</pre>
+            <pre class="ee-doodle-code" id="dd-code">// draw here</pre>
           </div>
         </div>
       `
@@ -1661,7 +1583,7 @@ export function createArcadeHub(hooks) {
     function updateCeruneCode() {
       const totalPts = strokes.reduce((acc, s) => acc + s.pts.length, 0);
       if (strokes.length === 0) {
-        codeEl.textContent = "// キャンバスに描くと自動で Cerune コードへ変換されます";
+        codeEl.textContent = "// draw here";
         return;
       }
       const recent = strokes.slice(-2);
@@ -1776,14 +1698,10 @@ export function createArcadeHub(hooks) {
       a.download = "hokutaka-doodle.png";
       a.href = canvas.toDataURL("image/png");
       a.click();
-      hooks.showToast("doodle.png を保存しました！");
     });
 
     root.querySelector("#dd-deploy")?.addEventListener("click", () => {
-      if (strokes.length === 0) {
-        hooks.showToast("まずは何か線を1本描いてみて！");
-        return;
-      }
+      if (strokes.length === 0) return;
       const normalized = strokes.map((s) => {
         const stars = s.pts.filter((_, i) => i === 0 || i === s.pts.length - 1 || i % 9 === 0)
           .map(([x, y]) => [Number((x / W * 560).toFixed(1)), Number((y / H * 275).toFixed(1))]);
@@ -1797,7 +1715,6 @@ export function createArcadeHub(hooks) {
       hooks.onDeployConstellation(normalized);
       closeModal();
       hooks.goToScene(0);
-      hooks.showToast("✦ 描いたらくがきを 01 Night の夜空に星座としてデプロイしました！", 3400);
     });
 
     const onKey = (e) => { if (e.key === "Escape") closeModal(); };
@@ -1806,8 +1723,6 @@ export function createArcadeHub(hooks) {
 
     redraw();
   }
-
-  renderFoundPill();
 
   return {
     unlockSecret,

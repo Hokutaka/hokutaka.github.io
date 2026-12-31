@@ -1,7 +1,6 @@
 import { createArcadeHub } from "./cerune-arcade.js";
 import { initStarSeeker } from "./star-seeker.js";
-
-const THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
+import { mountSkyCanvas } from "./sky-canvas.js";
 
 const BASE_TRACKS = [
   { artist: "somunia",            secret: false, beatRate: 0.84, dialSec: "19s",  rippleSec: "3.4s" },
@@ -11,11 +10,11 @@ const BASE_TRACKS = [
 const SECRET_TRACK = { artist: "Cerune VM — 0x48 0xC7 (68 GiB Mix)", secret: true, beatRate: 1.88, dialSec: "1.4s", rippleSec: "1.05s" };
 
 const SCENES = [
-  { id: "night",   label: "01 Night",   duration: 12.2 },
-  { id: "morning", label: "02 Morning", duration: 6.2 },
-  { id: "profile", label: "03 Profile", duration: 9.5 },
-  { id: "atelier", label: "04 Atelier", duration: 7.5 },
-  { id: "links",   label: "05 Links",   duration: 9.0 }
+  { id: "night",   label: "Top",           duration: 12.2 },
+  { id: "morning", label: "Intro",         duration: 6.2 },
+  { id: "profile", label: "About & Works", duration: 9.5 },
+  { id: "atelier", label: "Atelier",       duration: 7.5 },
+  { id: "links",   label: "Links",         duration: 9.0 }
 ];
 
 const DIALECTS = [
@@ -174,10 +173,10 @@ const PATH_ADDITIONS = [
 ];
 
 const KIRIBAN_STEPS = [
-  { num: "000036", note: "キリ番踏みました！BBSへ報告してください（※BBSはありません）" },
-  { num: "000037", note: "ニアピン！あと1人で36経路だったのに" },
-  { num: "000777", note: "ゾロ目キリ番！記念に何か Cerune で書いてください" },
-  { num: "068400", note: "target/debug の容量 (68.4 GiB) に到達しました" }
+  { num: "000036", note: "キリ番（※BBSはありません）" },
+  { num: "000037", note: "ニアピン" },
+  { num: "000777", note: "ゾロ目" },
+  { num: "068400", note: "68.4 GiB" }
 ];
 
 const KONAMI_SEQ = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"];
@@ -210,6 +209,7 @@ let sceneElapsed = 0;
 let lastFrameTime = 0;
 let wheelCooldown = 0;
 let triggerSparkBurst = null;
+let skyEngine = null;
 let director = null;
 let arcade = null;
 let starSeeker = null;
@@ -267,475 +267,6 @@ function resolveHashScene() {
 }
 
 /* ==========================================================================
-   Starfield Renderer: Three.js (CDN ESM) with Seamless 2D Canvas Fallback
-   ========================================================================== */
-function mountCanvasFallback(container) {
-  const canvas = document.createElement("canvas");
-  canvas.className = "st-three-canvas";
-  container.innerHTML = "";
-  container.appendChild(canvas);
-  const ctx = canvas.getContext("2d");
-
-  let w = 0;
-  let h = 0;
-  const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    w = Math.max(container.clientWidth, 320);
-    h = Math.max(container.clientHeight, 320);
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  resize();
-  window.addEventListener("resize", resize);
-
-  const colors = ["#e6f7ff", "#c4bfff", "#8ee0fc", "#ffffff"];
-  const stars = Array.from({ length: 180 }, (_, i) => ({
-    x: Math.random() * w,
-    y: Math.random() * h,
-    r: 0.7 + Math.random() * 1.6,
-    v: 4 + Math.random() * 12,
-    ph: Math.random() * Math.PI * 2,
-    color: colors[i % colors.length]
-  }));
-  const sparks = [];
-  let meteor = { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cd: 3.5 };
-
-  triggerSparkBurst = (colorHex, count, speedX = 0.03, normX = null, normY = null) => {
-    const hex = `#${colorHex.toString(16).padStart(6, "0")}`;
-    const ox = normX !== null ? normX * w : (w >= 900 ? w * 0.64 : w * 0.5);
-    const oy = normY !== null ? normY * h : h * 0.48;
-    for (let i = 0; i < count; i++) {
-      sparks.push({
-        x: ox + (Math.random() - 0.5) * 40,
-        y: oy + (Math.random() - 0.5) * 30,
-        vx: (normX !== null ? (Math.random() - 0.5) * 140 : speedX * 2200 + Math.random() * 80),
-        vy: (Math.random() - 0.5) * 90,
-        life: 0.9,
-        color: hex
-      });
-    }
-  };
-
-  let prev = performance.now();
-  const loop = (now) => {
-    requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - prev) / 1000);
-    prev = now;
-    const t = now * 0.001;
-    ctx.clearRect(0, 0, w, h);
-
-    for (const s of stars) {
-      s.x += s.v * dt;
-      if (s.x > w + 4) s.x = -4;
-      ctx.globalAlpha = 0.45 + 0.45 * Math.sin(t * 1.8 + s.ph);
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    if (!meteor.active) {
-      meteor.cd -= dt;
-      if (meteor.cd <= 0) {
-        meteor = { active: true, x: w * (0.45 + Math.random() * 0.45), y: h * (0.12 + Math.random() * 0.2), vx: -320, vy: 130, life: 1, cd: 5 + Math.random() * 4 };
-      }
-    } else {
-      meteor.x += meteor.vx * dt;
-      meteor.y += meteor.vy * dt;
-      meteor.life -= dt * 1.4;
-      ctx.globalAlpha = Math.max(0, Math.sin(meteor.life * Math.PI) * 0.72);
-      ctx.strokeStyle = "#bcecff";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(meteor.x, meteor.y);
-      ctx.lineTo(meteor.x - meteor.vx * 0.14, meteor.y - meteor.vy * 0.14);
-      ctx.stroke();
-      if (meteor.life <= 0) meteor.active = false;
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const p = sparks[i];
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.life -= dt * 1.1;
-      if (p.life <= 0) { sparks.splice(i, 1); continue; }
-      ctx.globalAlpha = p.life;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  };
-  requestAnimationFrame(loop);
-}
-
-async function mountStarfield(container) {
-  if (!container) return;
-
-  let THREE;
-  try {
-    THREE = await import(THREE_CDN);
-  } catch {
-    mountCanvasFallback(container);
-    return;
-  }
-
-  const w = Math.max(container.clientWidth, 320);
-  const h = Math.max(container.clientHeight, 320);
-
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  } catch {
-    mountCanvasFallback(container);
-    return;
-  }
-
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(w, h);
-  renderer.domElement.className = "st-three-canvas";
-  container.innerHTML = "";
-  container.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
-  camera.position.z = 9;
-
-  const tc = document.createElement("canvas");
-  tc.width = 64;
-  tc.height = 64;
-  const tg = tc.getContext("2d");
-  const grad = tg.createRadialGradient(32, 32, 1, 32, 32, 30);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.28, "rgba(220,245,255,0.85)");
-  grad.addColorStop(0.6, "rgba(155,215,255,0.22)");
-  grad.addColorStop(1, "rgba(155,215,255,0)");
-  tg.fillStyle = grad;
-  tg.fillRect(0, 0, 64, 64);
-  const starTex = new THREE.CanvasTexture(tc);
-  starTex.needsUpdate = true;
-
-  // Delicate 4-point cross-diffraction sparkle texture for hero stars
-  const sc = document.createElement("canvas");
-  sc.width = 96;
-  sc.height = 96;
-  const sg = sc.getContext("2d");
-  const sGrad = sg.createRadialGradient(48, 48, 1, 48, 48, 36);
-  sGrad.addColorStop(0, "rgba(255,255,255,1)");
-  sGrad.addColorStop(0.22, "rgba(218,238,255,0.72)");
-  sGrad.addColorStop(0.55, "rgba(176,196,245,0.14)");
-  sGrad.addColorStop(1, "rgba(176,196,245,0)");
-  sg.fillStyle = sGrad;
-  sg.fillRect(0, 0, 96, 96);
-  sg.save();
-  sg.translate(48, 48);
-  for (let arm = 0; arm < 2; arm++) {
-    const lg = sg.createLinearGradient(-44, 0, 44, 0);
-    lg.addColorStop(0, "rgba(255,255,255,0)");
-    lg.addColorStop(0.45, "rgba(230,244,255,0.75)");
-    lg.addColorStop(0.5, "rgba(255,255,255,1)");
-    lg.addColorStop(0.55, "rgba(230,244,255,0.75)");
-    lg.addColorStop(1, "rgba(255,255,255,0)");
-    sg.fillStyle = lg;
-    sg.fillRect(-44, -1.2, 88, 2.4);
-    sg.rotate(Math.PI / 2);
-  }
-  sg.restore();
-  const sparkleTex = new THREE.CanvasTexture(sc);
-  sparkleTex.needsUpdate = true;
-
-  const STAR_COUNT = 300;
-  const starPos = new Float32Array(STAR_COUNT * 3);
-  const starColors = new Float32Array(STAR_COUNT * 3);
-  const baseColors = new Float32Array(STAR_COUNT * 3);
-  const starDrift = [];
-  const starPhase = [];
-  const palette = [new THREE.Color(0xeef5ff), new THREE.Color(0xcbc7f2), new THREE.Color(0x9fcff0), new THREE.Color(0xffffff)];
-
-  for (let i = 0; i < STAR_COUNT; i++) {
-    // 45% gently clustered along a diagonal Milky Way band for real night-sky composition
-    const inBand = i % 9 < 4;
-    const x = (Math.random() - 0.5) * 24;
-    const y = inBand
-      ? x * 0.28 + (Math.random() - 0.5) * 4.4
-      : (Math.random() - 0.5) * 13;
-    starPos[i * 3] = x;
-    starPos[i * 3 + 1] = Math.max(-6.8, Math.min(6.8, y));
-    starPos[i * 3 + 2] = (Math.random() - 0.5) * 8 - 1;
-    const c = palette[i % palette.length];
-    baseColors[i * 3] = c.r;
-    baseColors[i * 3 + 1] = c.g;
-    baseColors[i * 3 + 2] = c.b;
-    starColors[i * 3] = c.r;
-    starColors[i * 3 + 1] = c.g;
-    starColors[i * 3 + 2] = c.b;
-    starDrift.push(0.003 + Math.random() * 0.011);
-    starPhase.push(Math.random() * Math.PI * 2);
-  }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-  starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
-  const starsMat = new THREE.PointsMaterial({
-    size: 0.21,
-    map: starTex,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.92,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const stars = new THREE.Points(starGeo, starsMat);
-  scene.add(stars);
-
-  // 26 bright 4-point Shinkai cross-sparkle stars
-  const HERO_COUNT = 26;
-  const heroPos = new Float32Array(HERO_COUNT * 3);
-  const heroColors = new Float32Array(HERO_COUNT * 3);
-  const heroPhase = [];
-  for (let i = 0; i < HERO_COUNT; i++) {
-    heroPos[i * 3] = (Math.random() - 0.5) * 21;
-    heroPos[i * 3 + 1] = (Math.random() - 0.5) * 11;
-    heroPos[i * 3 + 2] = (Math.random() - 0.5) * 4 - 1.5;
-    heroPhase.push(Math.random() * Math.PI * 2);
-  }
-  const heroGeo = new THREE.BufferGeometry();
-  heroGeo.setAttribute("position", new THREE.BufferAttribute(heroPos, 3));
-  heroGeo.setAttribute("color", new THREE.BufferAttribute(heroColors, 3));
-  const heroMat = new THREE.PointsMaterial({
-    size: 0.58,
-    map: sparkleTex,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const heroStars = new THREE.Points(heroGeo, heroMat);
-  scene.add(heroStars);
-
-  // Delicate rising sunlit bokeh motes for Morning & Atelier
-  const MOTE_COUNT = 54;
-  const motePos = new Float32Array(MOTE_COUNT * 3);
-  const moteVelY = [];
-  const motePhase = [];
-  for (let i = 0; i < MOTE_COUNT; i++) {
-    motePos[i * 3] = (Math.random() - 0.5) * 20;
-    motePos[i * 3 + 1] = (Math.random() - 0.5) * 11;
-    motePos[i * 3 + 2] = (Math.random() - 0.5) * 5 - 1;
-    moteVelY.push(0.004 + Math.random() * 0.007);
-    motePhase.push(Math.random() * Math.PI * 2);
-  }
-  const moteGeo = new THREE.BufferGeometry();
-  moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
-  const moteMat = new THREE.PointsMaterial({
-    color: 0xd8ecfa,
-    size: 0.34,
-    map: starTex,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    blending: THREE.NormalBlending
-  });
-  const motes = new THREE.Points(moteGeo, moteMat);
-  scene.add(motes);
-
-  const meteorPos = new Float32Array(6);
-  const meteorGeo = new THREE.BufferGeometry();
-  meteorGeo.setAttribute("position", new THREE.BufferAttribute(meteorPos, 3));
-  const meteorMat = new THREE.LineBasicMaterial({ color: 0xbcecff, transparent: true, opacity: 0 });
-  const meteorLine = new THREE.Line(meteorGeo, meteorMat);
-  scene.add(meteorLine);
-  const meteor = { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, cooldown: 3.4 };
-
-  const SPARK_COUNT = 120;
-  const sparkPos = new Float32Array(SPARK_COUNT * 3);
-  const sparkVel = Array.from({ length: SPARK_COUNT }, () => new THREE.Vector3());
-  const sparkLife = new Float32Array(SPARK_COUNT);
-  for (let i = 0; i < SPARK_COUNT; i++) sparkPos[i * 3 + 2] = -50;
-  const sparkGeo = new THREE.BufferGeometry();
-  sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
-  const sparkMat = new THREE.PointsMaterial({
-    color: 0x8ee0fc,
-    size: 0.26,
-    map: starTex,
-    transparent: true,
-    opacity: 0.94,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const sparks = new THREE.Points(sparkGeo, sparkMat);
-  scene.add(sparks);
-
-  let sparkCursor = 0;
-  let windBoost = 0;
-
-  triggerSparkBurst = (colorHex, count, speedX = 0.03, normX = null, normY = null) => {
-    sparkMat.color.setHex(colorHex);
-    windBoost = speedX > 0.04 ? 1 : 0.28;
-    const originX = normX !== null ? (normX - 0.5) * 14 : (container.clientWidth >= 900 ? 2.4 : 0);
-    const originY = normY !== null ? -(normY - 0.5) * 7.5 : 0;
-    for (let k = 0; k < count; k++) {
-      const idx = sparkCursor++ % SPARK_COUNT;
-      sparkPos[idx * 3] = originX + (Math.random() - 0.5) * (normX !== null ? 0.6 : 3.4);
-      sparkPos[idx * 3 + 1] = originY + (Math.random() - 0.5) * (normY !== null ? 0.6 : 1.2);
-      sparkPos[idx * 3 + 2] = (Math.random() - 0.5) * 0.5;
-      const spreadX = normX !== null ? (Math.random() - 0.5) * 0.08 : speedX + Math.random() * 0.045;
-      const spreadY = normY !== null ? (Math.random() - 0.5) * 0.08 : 0.008 + Math.random() * 0.025;
-      sparkVel[idx].set(spreadX, spreadY, (Math.random() - 0.5) * 0.015);
-      sparkLife[idx] = 1.0;
-    }
-    sparkGeo.attributes.position.needsUpdate = true;
-  };
-
-  let targetX = 0;
-  let targetY = 0;
-  let cursorTargetX = 50;
-  let cursorTargetY = 42;
-  let cursorCurX = 50;
-  let cursorCurY = 42;
-  const stageNode = document.getElementById("zs-stage");
-
-  window.addEventListener("pointermove", (e) => {
-    const nx = e.clientX / window.innerWidth;
-    const ny = e.clientY / window.innerHeight;
-    targetX = (nx - 0.5) * 0.45;
-    targetY = -(ny - 0.5) * 0.25;
-    cursorTargetX = nx * 100;
-    cursorTargetY = ny * 100;
-  }, { passive: true });
-
-  // Gentle mobile tilt (DeviceOrientation) parallax when supported
-  window.addEventListener("deviceorientation", (e) => {
-    if (typeof e.gamma !== "number" || typeof e.beta !== "number") return;
-    targetX = Math.max(-0.55, Math.min(0.55, e.gamma / 42));
-    targetY = Math.max(-0.35, Math.min(0.35, (e.beta - 45) / 55));
-  }, { passive: true });
-
-  window.addEventListener("resize", () => {
-    const nw = Math.max(container.clientWidth, 240);
-    const nh = Math.max(container.clientHeight, 240);
-    camera.aspect = nw / nh;
-    camera.updateProjectionMatrix();
-    renderer.setSize(nw, nh);
-  });
-
-  let prevTime = performance.now();
-  const renderLoop = (now) => {
-    requestAnimationFrame(renderLoop);
-    const dt = Math.min(0.05, (now - prevTime) / 1000);
-    prevTime = now;
-    const tSec = now * 0.001;
-    windBoost *= 0.985;
-
-    // Damped ambient light cursor position
-    cursorCurX += (cursorTargetX - cursorCurX) * 0.06;
-    cursorCurY += (cursorTargetY - cursorCurY) * 0.06;
-    if (stageNode) {
-      stageNode.style.setProperty("--px", `${cursorCurX.toFixed(2)}%`);
-      stageNode.style.setProperty("--py", `${cursorCurY.toFixed(2)}%`);
-    }
-
-    const isNight = state.sceneIdx === 0;
-    const isDayMotes = state.sceneIdx === 1 || state.sceneIdx === 3;
-    starsMat.opacity += ((isNight ? 0.92 : 0) - starsMat.opacity) * 0.05;
-    heroMat.opacity += ((isNight ? 0.88 : 0) - heroMat.opacity) * 0.05;
-    moteMat.opacity += ((isDayMotes ? 0.56 : 0) - moteMat.opacity) * 0.05;
-
-    stars.position.x += (targetX * 0.55 - stars.position.x) * 0.03;
-    stars.position.y += (targetY * 0.35 - stars.position.y) * 0.03;
-    heroStars.position.x = stars.position.x * 1.35;
-    heroStars.position.y = stars.position.y * 1.35;
-    motes.position.x = stars.position.x * 0.7;
-    motes.position.y = stars.position.y * 0.5;
-
-    if (starsMat.opacity > 0.01) {
-      const sArr = starGeo.attributes.position.array;
-      const cArr = starGeo.attributes.color.array;
-      for (let i = 0; i < STAR_COUNT; i++) {
-        sArr[i * 3] += starDrift[i] * (0.35 + windBoost * 4.5);
-        if (sArr[i * 3] > 12) sArr[i * 3] = -12;
-        const tw = 0.6 + 0.4 * Math.sin(tSec * 1.8 + starPhase[i]);
-        cArr[i * 3] = baseColors[i * 3] * tw;
-        cArr[i * 3 + 1] = baseColors[i * 3 + 1] * tw;
-        cArr[i * 3 + 2] = baseColors[i * 3 + 2] * tw;
-      }
-      starGeo.attributes.position.needsUpdate = true;
-      starGeo.attributes.color.needsUpdate = true;
-
-      const hcArr = heroGeo.attributes.color.array;
-      for (let i = 0; i < HERO_COUNT; i++) {
-        const gl = 0.48 + 0.52 * Math.pow(0.5 + 0.5 * Math.sin(tSec * 1.35 + heroPhase[i]), 2);
-        hcArr[i * 3] = 0.92 * gl;
-        hcArr[i * 3 + 1] = 0.95 * gl;
-        hcArr[i * 3 + 2] = 1.0 * gl;
-      }
-      heroGeo.attributes.color.needsUpdate = true;
-    }
-
-    if (moteMat.opacity > 0.01) {
-      const mArr = moteGeo.attributes.position.array;
-      for (let i = 0; i < MOTE_COUNT; i++) {
-        mArr[i * 3 + 1] += moteVelY[i];
-        mArr[i * 3] += Math.sin(tSec * 0.65 + motePhase[i]) * 0.0022;
-        if (mArr[i * 3 + 1] > 6.2) {
-          mArr[i * 3 + 1] = -6.2;
-          mArr[i * 3] = (Math.random() - 0.5) * 20;
-        }
-      }
-      moteGeo.attributes.position.needsUpdate = true;
-    }
-
-    if (!meteor.active) {
-      meteor.cooldown -= dt;
-      if (meteor.cooldown <= 0) {
-        meteor.active = true;
-        meteor.x = (Math.random() - 0.1) * 9;
-        meteor.y = 2.6 + Math.random() * 2.4;
-        meteor.vx = -0.22 - Math.random() * 0.12;
-        meteor.vy = -0.09 - Math.random() * 0.06;
-        meteor.life = 1.0;
-        meteor.cooldown = 4.5 + Math.random() * 4.5;
-      }
-    } else {
-      meteor.x += meteor.vx;
-      meteor.y += meteor.vy;
-      meteor.life -= dt * 1.5;
-      const mArr = meteorGeo.attributes.position.array;
-      mArr[0] = meteor.x;
-      mArr[1] = meteor.y;
-      mArr[2] = -1;
-      mArr[3] = meteor.x - meteor.vx * 5.2;
-      mArr[4] = meteor.y - meteor.vy * 5.2;
-      mArr[5] = -1;
-      meteorGeo.attributes.position.needsUpdate = true;
-      meteorMat.opacity = Math.max(0, Math.sin(meteor.life * Math.PI) * 0.72);
-      if (meteor.life <= 0) {
-        meteor.active = false;
-        meteorMat.opacity = 0;
-      }
-    }
-
-    const pArr = sparkGeo.attributes.position.array;
-    for (let i = 0; i < SPARK_COUNT; i++) {
-      if (sparkLife[i] > 0.01) {
-        sparkLife[i] *= 0.97;
-        pArr[i * 3] += sparkVel[i].x;
-        pArr[i * 3 + 1] += sparkVel[i].y;
-        pArr[i * 3 + 2] += sparkVel[i].z;
-      } else {
-        pArr[i * 3 + 2] = -50;
-      }
-    }
-    sparkGeo.attributes.position.needsUpdate = true;
-
-    renderer.render(scene, camera);
-  };
-  requestAnimationFrame(renderLoop);
-}
-
-/* ==========================================================================
    Cerune Easter Egg Actions
    ========================================================================== */
 function renderConstellationOverlay() {
@@ -777,9 +308,9 @@ function cycleDialect() {
   if (arcade) arcade.unlockSecret("dialect");
   const d = DIALECTS[state.dialectIdx];
   if (state.dialectClicks % 5 === 0) {
-    showToast(`4 frontends × 9 backends = ${state.pathCount} paths  // 一言語とは？`, 3200);
+    showToast(`${state.pathCount} paths`, 1400);
   } else {
-    showToast(`cerune frontend: ${d.name}  // 同じ意味、別の見た目`);
+    showToast(d.name, 1400);
   }
   if (triggerSparkBurst) triggerSparkBurst(0xb9b2ff, 22, 0.02);
   return d.name;
@@ -790,11 +321,7 @@ function toggleXray(force) {
   const stageEl = document.getElementById("zs-stage");
   if (stageEl) stageEl.classList.toggle("ee-xray", state.xray);
   if (state.xray && arcade) arcade.unlockSecret("xray");
-  showToast(
-    state.xray
-      ? "cerune --provenance=on  // IR / 出自透視モード (x で解除)"
-      : "cerune --provenance=off"
-  );
+  showToast(state.xray ? "provenance: on" : "provenance: off", 1400);
   return state.xray;
 }
 
@@ -807,7 +334,7 @@ function showKiriban(advance = false) {
   if (box && digits && note) {
     box.classList.add("is-show");
     digits.textContent = k.num;
-    note.textContent = `人目の訪問者です — ${k.note}`;
+    note.textContent = `人目 — ${k.note}`;
   }
   if (arcade) arcade.unlockSecret("kiriban");
 }
@@ -827,14 +354,13 @@ function spawnPawParade() {
   }
   const gate = document.getElementById("ee-cat-gate");
   if (gate) gate.classList.add("is-show");
-  showToast("emit @cats -> x86_64  (ねこの隣に 🐾 隠しゲームへの扉が開きました！)", 3200);
 }
 
 function cycleWhite200() {
   state.whiteIdx = (state.whiteIdx + 1) % WHITES_200.length;
   const w = WHITES_200[state.whiteIdx];
   document.documentElement.style.setProperty("--day-paper", w.hex);
-  showToast(`白は200色あるらしい — #${String(w.id).padStart(3, "0")}/200 ${w.name} (${w.hex})`, 2800);
+  showToast(`#${String(w.id).padStart(3, "0")}/200 ${w.name}`, 1800);
   return w;
 }
 
@@ -894,16 +420,8 @@ function runCeruneCommand(rawInput) {
   if (cmd === "help" || cmd === "?") {
     appendShellLog(
       [
-        "games & secrets:",
-        "  danmaku   ⚡ 東方風・弾幕最適化シューティング (DEAD CODE BULLET)",
-        "  catgame   🐾 ねこの星屑コンパイルキャッチ (CAT.EMIT())",
-        "  doodle    ✎ らくがき → Ceruneコード変換＆夜空へ星座デプロイ",
-        "  secret    ✦ 秘密の部屋（全10種イースターエッグ実績図鑑）",
-        "  kiriban   昔ながらのキリ番アクセスカウンター",
-        "  credits   ✦ 夜空の祝福花火",
-        "compiler passes:",
-        "  emit <native|wat|llvm|qbe|c|vm|hir|lir|sashimi>",
-        "  dialect / xray / verify / paths / du / white / nerune / zangyo / cats / reset"
+        "emit <target>  dialect  xray  sky  verify  paths  du  white  cats",
+        "danmaku  catgame  doodle  kiriban  secret  clear"
       ].join("\n"),
       "dim"
     );
@@ -918,7 +436,7 @@ function runCeruneCommand(rawInput) {
   if (cmd === "exit" || cmd === "quit" || cmd === "q") { openShell(false); return; }
   if (cmd === "reset") {
     arcade?.resetSecrets();
-    appendShellLog("実績図鑑を 0/10 にリセットしました", "dim");
+    appendShellLog("reset ok", "dim");
     return;
   }
   if (cmd === "danmaku" || cmd === "bullet" || (cmd === "play" && arg === "danmaku")) {
@@ -939,7 +457,7 @@ function runCeruneCommand(rawInput) {
   if (cmd === "kiriban" || cmd === "counter") {
     director?.goToScene(4);
     showKiriban(false);
-    appendShellLog("キリ番カウンターを起動しました（05 Links 下部）", "ok");
+    appendShellLog("kiriban: ok", "ok");
     return;
   }
   if (cmd === "emit") {
@@ -950,44 +468,41 @@ function runCeruneCommand(rawInput) {
     state.emitTarget = arg;
     director?.goToScene(0);
     director?.jumpNightToEmit();
-    appendShellLog(`ok: night sky backend switched to '${arg}' (${EMIT_TARGETS[arg].tag})`, "ok");
-    showToast(`cerune --emit=${arg}`);
+    appendShellLog(`emit -> ${arg}`, "ok");
     return;
   }
   if (cmd === "dialect" || cmd === "syntax") {
     const name = cycleDialect();
-    appendShellLog(`frontend dialect -> ${name}`, "ok");
+    appendShellLog(`dialect -> ${name}`, "ok");
     return;
   }
   if (cmd === "xray" || cmd === "provenance") {
     const on = toggleXray();
-    appendShellLog(`provenance xray -> ${on ? "ON" : "OFF"}`, "ok");
+    appendShellLog(`provenance -> ${on ? "on" : "off"}`, "ok");
     return;
   }
   if (cmd === "verify" || cmd === "lean" || cmd === "k") {
-    appendShellLog(`verifying ${state.pathCount} execution paths (HIR/MIR/SSA/VM/C/WAT/LLVM/QBE/Native)...`, "dim");
+    appendShellLog(`verifying ${state.pathCount} paths...`, "dim");
     setTimeout(() => {
-      appendShellLog(`✔ ${state.pathCount}/${state.pathCount} paths matched  [K eval: ok, Lean proof: ok]`, "ok");
-      appendShellLog("⚠ note: 全経路が同じ間違いをしている可能性は 0 ではありません", "warn");
+      appendShellLog(`ok (${state.pathCount}/${state.pathCount})`, "ok");
       if (triggerSparkBurst) triggerSparkBurst(0x7ef2be, 42, 0.04);
-    }, 380);
+    }, 340);
     return;
   }
   if (cmd === "paths" || cmd === "cranelift") {
     const idx = Math.min(state.pathCount - 36, PATH_ADDITIONS.length - 1);
     state.pathCount += 1;
-    const msg = state.pathCount <= 40 ? PATH_ADDITIONS[idx] : `さらに実験経路を追加 → ${state.pathCount}通り（もう止まりません）`;
-    appendShellLog(`「必要ある？コレでよくない？」\n→ ${msg}`, "warn");
-    showToast(`Cerune execution paths: ${state.pathCount}`);
+    const msg = state.pathCount <= 40 ? PATH_ADDITIONS[idx] : `${state.pathCount} paths`;
+    appendShellLog(msg, "warn");
     return;
   }
   if (cmd === "du" || cmd === "storage" || cmd === "df") {
-    appendShellLog("68.4 GiB   cerune/target/debug\n// 言語仕様より先にストレージ戦略を考えている", "warn");
+    appendShellLog("68.4 GiB  cerune/target/debug", "warn");
     return;
   }
   if (cmd === "white" || cmd === "color") {
     const w = cycleWhite200();
-    appendShellLog(`white #${String(w.id).padStart(3, "0")}/200: ${w.name} (${w.hex})  // 足りないのはユーザーかも`, "ok");
+    appendShellLog(`#${String(w.id).padStart(3, "0")}/200 ${w.name} (${w.hex})`, "ok");
     return;
   }
   if (cmd === "nerune") {
@@ -997,30 +512,30 @@ function runCeruneCommand(rawInput) {
       void stageEl.offsetWidth;
       stageEl.classList.add("ee-nerune");
     }
-    appendShellLog("Nerune bidirectional compiler: extracting Model Semantic IR... 💤", "ok");
-    showToast("Cerune-Lang/Nerune — bidirectional pass");
+    appendShellLog("nerune: ok", "ok");
     return;
   }
   if (cmd === "zangyo") {
     const stageEl = document.getElementById("zs-stage");
     if (stageEl) {
       const on = stageEl.classList.toggle("ee-zangyo");
-      appendShellLog(
-        on
-          ? "sashimi: emitted zangyo.o  // やりたかっただけ（定時で帰ろう）"
-          : "zangyo mode off  // おつかれさまでした",
-        on ? "warn" : "ok"
-      );
+      appendShellLog(on ? "zangyo: on" : "zangyo: off", on ? "warn" : "ok");
     }
+    return;
+  }
+  if (cmd === "sky" || cmd === "night") {
+    const m = arg ? skyEngine?.setSky(arg) : skyEngine?.nextSky();
+    director?.goToScene(0);
+    if (m) appendShellLog(`sky -> ${m.id} (${m.label})`, "ok");
     return;
   }
   if (cmd === "cats" || cmd === "nyan" || cmd === "cat") {
     spawnPawParade();
-    appendShellLog("🐾 Powered by cats. — 0 warnings, 100% purr", "ok");
+    appendShellLog("🐾", "ok");
     return;
   }
 
-  appendShellLog(`error[E042]: unknown pass '${raw}' (try 'help')`, "warn");
+  appendShellLog(`unknown: ${raw}`, "warn");
 }
 
 /* ==========================================================================
@@ -1088,14 +603,24 @@ function startDirector(initialScene = 0) {
     }
   }
 
-  function applySceneDOM() {
+  function applySceneDOM(prevIdx = null, dir = "next") {
     const stageEl = document.getElementById("zs-stage");
     if (!stageEl) return;
     stageEl.setAttribute("data-scene", String(state.sceneIdx));
 
-    document.querySelectorAll(".zs-scene").forEach((el, idx) => {
-      el.classList.toggle("is-active", idx === state.sceneIdx);
-      el.classList.toggle("is-past", idx < state.sceneIdx);
+    const scenes = document.querySelectorAll(".zs-scene");
+    scenes.forEach((el, idx) => {
+      el.classList.remove("is-active", "is-past", "is-entering-next", "is-entering-prev", "is-leaving-next", "is-leaving-prev");
+      if (idx === state.sceneIdx) {
+        el.classList.add("is-active");
+        if (prevIdx !== null && prevIdx !== idx) {
+          void el.offsetWidth;
+          el.classList.add(dir === "prev" ? "is-entering-prev" : "is-entering-next");
+        }
+      } else if (prevIdx !== null && idx === prevIdx) {
+        void el.offsetWidth;
+        el.classList.add(dir === "prev" ? "is-leaving-prev" : "is-leaving-next");
+      }
     });
 
     document.querySelectorAll("[data-goto-scene]").forEach((btn) => {
@@ -1140,12 +665,18 @@ function startDirector(initialScene = 0) {
     const prevIdx = state.sceneIdx;
     const nextIdx = (idx + SCENES.length) % SCENES.length;
     if (nextIdx === prevIdx) return;
-    const dir = dirHint || (nextIdx < prevIdx && !(prevIdx === SCENES.length - 1 && nextIdx === 0) ? "prev" : "next");
+    // Forward page turn on progression, plus seamless loop forward from Links (4) -> Night (0) or Intro (1)
+    const isLoopForward = prevIdx === SCENES.length - 1 && (nextIdx === 0 || nextIdx === 1);
+    const dir = dirHint || (nextIdx < prevIdx && !isLoopForward ? "prev" : "next");
+    // Each new night after finishing a full loop greets with a different sky!
+    if (prevIdx === SCENES.length - 1 && nextIdx === 0) {
+      skyEngine?.nextSky();
+    }
     const stageEl = document.getElementById("zs-stage");
     if (stageEl) stageEl.setAttribute("data-dir", dir);
     state.sceneIdx = nextIdx;
     sceneElapsed = 0;
-    applySceneDOM();
+    applySceneDOM(prevIdx, dir);
     if (prevIdx === 0 && nextIdx === 1) triggerDawnBloom();
     else triggerPageSheen(dir);
     resetScroll();
@@ -1204,7 +735,7 @@ function startDirector(initialScene = 0) {
     });
 
     if (!paused && sceneElapsed >= dur) {
-      goToScene(state.sceneIdx + 1);
+      goToScene(state.sceneIdx + 1, "next");
     }
   };
   requestAnimationFrame(tick);
@@ -1216,7 +747,7 @@ function startDirector(initialScene = 0) {
     const now = performance.now();
     if (now < wheelCooldown) return;
     wheelCooldown = now + 720;
-    goToScene(state.sceneIdx + (primary > 0 ? 1 : -1));
+    goToScene(state.sceneIdx + (primary > 0 ? 1 : -1), primary > 0 ? "next" : "prev");
   }, { passive: true });
 
   // Mobile Touch Swipe Scene Switching + Night Sky Finger Starlight Trail!
@@ -1315,7 +846,6 @@ function startDirector(initialScene = 0) {
       if (keyBuffer.endsWith("cerune")) {
         keyBuffer = "";
         openShell(true);
-        showToast("cerune shell unlocked // type 'help'");
         return;
       }
       if (keyBuffer.endsWith("sashimi")) {
@@ -1323,17 +853,16 @@ function startDirector(initialScene = 0) {
         state.emitTarget = "sashimi";
         goToScene(0);
         jumpNightToEmit();
-        showToast("sashimi: emitted hokutaka.o");
         return;
       }
     }
 
     if (e.key === "ArrowDown" || e.key === "ArrowRight") {
       e.preventDefault();
-      goToScene(state.sceneIdx + 1);
+      goToScene(state.sceneIdx + 1, "next");
     } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
       e.preventDefault();
-      goToScene(state.sceneIdx - 1);
+      goToScene(state.sceneIdx - 1, "prev");
     } else if (e.key === " ") {
       e.preventDefault();
       state.playing = !state.playing;
@@ -1361,20 +890,9 @@ function exposeDevToolsAPI() {
   window.cerune = {
     help: () => {
       console.log(
-        "%cCerune Secret Arcade & Compiler API\n%c" +
-        "cerune.secret()     — 秘密の部屋（全10種実績図鑑＆ランチャー）\n" +
-        "cerune.danmaku()    — ⚡ 弾幕最適化シューティング (DEAD CODE BULLET)\n" +
-        "cerune.catgame()    — 🐾 猫の星屑キャッチ (CAT.EMIT())\n" +
-        "cerune.doodle()     — ✎ 星座お絵かきコンパイラ (DOODLE → CERUNE)\n" +
-        "cerune.credits()    — ✦ 夜空の祝福花火\n" +
-        "cerune.shell()      — 隠しコンパイラ端末 ('cerune')\n" +
-        "cerune.xray()       — IR / 出自透視モード ('x')\n" +
-        "cerune.dialect()    — 4種のフロントエンド文法切替\n" +
-        "cerune.emit('wat')  — 夜空の出力経路を変更\n" +
-        "cerune.sakuga()     — 24fps 作画タイムシート操作バー\n" +
-        "cerune.kiriban()    — キリ番アクセスカウンター",
-        "color:#8ee0fc;font-weight:bold;font-size:13px",
-        "color:#cbd5e1;font-family:monospace"
+        "%ccerune%c secret · danmaku · catgame · doodle · shell · xray · dialect · emit · sky · sakuga · kiriban",
+        "color:#8ee0fc;font-weight:bold",
+        "color:#94a3b8;font-family:monospace"
       );
     },
     secret: () => arcade?.openSecretRoom(),
@@ -1389,20 +907,18 @@ function exposeDevToolsAPI() {
     verify: () => { openShell(true); runCeruneCommand("verify"); },
     paths: () => { openShell(true); runCeruneCommand("paths"); },
     kiriban: () => { director?.goToScene(4); showKiriban(false); },
+    sky: (mode) => {
+      const m = mode !== undefined ? skyEngine?.setSky(mode) : skyEngine?.nextSky();
+      director?.goToScene(0);
+      if (m) showToast(m.label, 1400);
+      return m;
+    },
     sakuga: () => starSeeker?.openSakuga(),
     white: () => cycleWhite200(),
     cats: () => spawnPawParade()
   };
 
-  console.log(
-    "%c🐾 Cerune Runtime %c 36 execution paths + 10 hidden secrets ready.",
-    "background:#6b66d4;color:#fff;padding:2px 7px;border-radius:4px;font-weight:bold",
-    "color:#3699bc;font-family:monospace"
-  );
-  console.log(
-    "%cTry ↑↑↓↓←→←→BA, type 'cerune', drag-select footer whitespace, or call cerune.help()",
-    "color:#6a8396;font-family:monospace"
-  );
+  console.log("%c🐾 cerune.help()", "color:#6a8396;font-family:monospace");
 }
 
 function bindEvents() {
@@ -1411,7 +927,7 @@ function bindEvents() {
     if (!sel || sel.isCollapsed) return;
     const secretEl = document.getElementById("ee-white-secret");
     if (secretEl && sel.containsNode(secretEl, true)) {
-      arcade?.unlockSecret("white_text", "✦ 反転テキストを見つけた！（↑↑↓↓←→←→BA も試してみて）");
+      arcade?.unlockSecret("white_text");
     }
   });
 
@@ -1420,15 +936,12 @@ function bindEvents() {
     if (e.target.closest("#zs-sky-phase")) openShell(true);
   });
 
-  // Mobile-friendly Long-Press (600ms) on "Hokutaka" opens hidden Cerune Shell!
+  // Mobile-friendly Long-Press (600ms) on "Hokutaka" opens hidden Cerune Shell
   let longPressTimer = null;
   document.addEventListener("pointerdown", (e) => {
     if (e.target.closest("[data-title-egg]")) {
       clearTimeout(longPressTimer);
-      longPressTimer = setTimeout(() => {
-        openShell(true);
-        showToast("cerune shell unlocked // タップでコマンド実行できます");
-      }, 600);
+      longPressTimer = setTimeout(() => openShell(true), 600);
     }
   });
   ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => {
@@ -1463,11 +976,6 @@ function bindEvents() {
   }
 
   document.addEventListener("click", (e) => {
-    const chip = e.target.closest("[data-shell-cmd]");
-    if (chip) {
-      runCeruneCommand(chip.getAttribute("data-shell-cmd"));
-      return;
-    }
     if (e.target.closest("[data-close-shell]")) { openShell(false); return; }
     if (e.target.closest("[data-secret-star]")) { arcade?.launchDanmaku(); return; }
     if (e.target.closest("[data-launch-cat]")) { arcade?.launchCatGame(); return; }
@@ -1475,7 +983,7 @@ function bindEvents() {
     if (e.target.closest("#ee-white-secret")) {
       const ws = document.getElementById("ee-white-secret");
       if (ws) ws.classList.add("is-revealed");
-      arcade?.unlockSecret("white_text", "✦ 反転テキストを見つけた！（↑↑↓↓←→←→BA も試してみて）");
+      arcade?.unlockSecret("white_text");
       return;
     }
 
@@ -1525,7 +1033,6 @@ function bindEvents() {
         titleEl.textContent = "fn hokutaka() -> 0x686f6b75";
         if (triggerSparkBurst) triggerSparkBurst(0x7ef2be, 55, 0.06);
         arcade?.unlockSecret("decompile");
-        showToast("decompiled @hokutaka  // type 'cerune' for compiler shell", 3200);
       } else if (state.titleClicks >= 6) {
         state.titleClicks = 0;
         titleEl.classList.remove("is-decompiled");
@@ -1547,7 +1054,6 @@ function bindEvents() {
         state.secretTrackUnlocked = true;
         state.trackIdx = 3;
         arcade?.unlockSecret("secret_track");
-        showToast("unlocked secret track: Cerune VM — 68 GiB Mix", 2800);
       } else {
         const list = getTracks();
         state.trackIdx = (state.trackIdx + 1) % list.length;
@@ -1611,7 +1117,10 @@ function init() {
   const initialScene = resolveHashScene() ?? 0;
   director = startDirector(initialScene);
   starSeeker = initStarSeeker();
-  mountStarfield(document.getElementById("zs-three"));
+  skyEngine = mountSkyCanvas(document.getElementById("zs-three"), {
+    getSceneIdx: () => state.sceneIdx
+  });
+  triggerSparkBurst = (...args) => skyEngine?.triggerSparkBurst(...args);
 }
 
 if (document.readyState === "loading") {

@@ -111,8 +111,9 @@ a:focus-visible {
 
 .zs-sky--night {
   background:
-    radial-gradient(ellipse 70% 50% at 50% 100%, rgba(120, 175, 224, 0.22), transparent 68%),
-    linear-gradient(180deg, #091124 0%, #122142 52%, #203765 86%, #2e4b7c 100%);
+    radial-gradient(ellipse 90% 24% at 52% 46%, rgba(162, 184, 232, 0.085), transparent 72%),
+    radial-gradient(ellipse 70% 48% at 50% 100%, rgba(114, 168, 220, 0.2), transparent 68%),
+    linear-gradient(180deg, #070d1d 0%, #0e1a36 52%, #192d57 85%, #264070 100%);
   opacity: 0;
 }
 
@@ -390,11 +391,29 @@ a:focus-visible {
 }
 
 /* ==========================================================================
-   Full-Viewport Scene Layers (Horizontal Artbook Page-Turn Choreography)
-   - Forward (01 -> 05): outgoing page glides left, new page opens from right
-   - Backward (05 -> 01): reverses smoothly left-to-right
+   Full-Viewport Scene Layers (Directional Horizontal Page-Turn Choreography)
+   - Forward ("next"): outgoing page glides left, new page opens from right
+     (works identically even when looping from 05 Links -> 01 Night / 02 Intro!)
+   - Backward ("prev"): reverses smoothly left-to-right
    - Active scene settles to `transform: none` so Retina canvas stays razor-sharp
    ========================================================================== */
+
+@keyframes sceneEnterNext {
+  from { opacity: 0; transform: translate3d(68px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes sceneExitNext {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to   { opacity: 0; transform: translate3d(-68px, 0, 0); }
+}
+@keyframes sceneEnterPrev {
+  from { opacity: 0; transform: translate3d(-68px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes sceneExitPrev {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to   { opacity: 0; transform: translate3d(68px, 0, 0); }
+}
 
 .zs-scenes {
   position: relative;
@@ -411,11 +430,7 @@ a:focus-visible {
   justify-content: center;
   padding: 12px clamp(24px, 5vw, 60px);
   opacity: 0;
-  transform: translate3d(64px, 0, 0);
   pointer-events: none;
-  transition:
-    opacity 780ms cubic-bezier(.19, 1, .22, 1),
-    transform 900ms cubic-bezier(.19, 1, .22, 1);
 }
 
 .zs-scene.is-active {
@@ -425,9 +440,19 @@ a:focus-visible {
   z-index: 12;
 }
 
-.zs-scene.is-past {
-  opacity: 0;
-  transform: translate3d(-64px, 0, 0);
+.zs-scene.is-entering-next {
+  animation: sceneEnterNext 860ms cubic-bezier(.19, 1, .22, 1);
+}
+.zs-scene.is-leaving-next {
+  z-index: 11;
+  animation: sceneExitNext 720ms cubic-bezier(.19, 1, .22, 1) forwards;
+}
+.zs-scene.is-entering-prev {
+  animation: sceneEnterPrev 860ms cubic-bezier(.19, 1, .22, 1);
+}
+.zs-scene.is-leaving-prev {
+  z-index: 11;
+  animation: sceneExitPrev 720ms cubic-bezier(.19, 1, .22, 1) forwards;
 }
 
 .zs-inner {
@@ -646,7 +671,7 @@ a:focus-visible {
 
 .zs-morning-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   gap: clamp(16px, 3vw, 36px);
   align-items: center;
 }
@@ -654,12 +679,13 @@ a:focus-visible {
 .zs-morning-grid h2 {
   margin: 0;
   font-family: var(--font-serif-jp);
-  font-size: clamp(26px, 3.2vw, 42px);
+  font-size: clamp(22px, 2.5vw, 34px);
   font-weight: 400;
-  line-height: 1.7;
-  letter-spacing: 0.05em;
+  line-height: 1.75;
+  letter-spacing: 0.04em;
   color: var(--dawn-heading);
 }
+.zs-morning-grid h2 .zs-mask__in { white-space: nowrap; }
 
 .zs-morning-grid p {
   margin: 20px 0 0;
@@ -820,10 +846,10 @@ a:focus-visible {
 .da-tag-groups { display: flex; flex-direction: column; gap: 11px; }
 .da-tag-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: baseline; gap: 14px; }
 .da-tag-key {
-  font-family: var(--font-m);
-  font-size: 10px;
+  font-family: var(--font-b);
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--dawn-subtle);
 }
 .da-tags { display: flex; flex-wrap: wrap; gap: 4px 0; }
@@ -1259,7 +1285,7 @@ a:focus-visible {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   flex: 1;
-  max-width: 440px;
+  max-width: 520px;
 }
 
 .zs-seg {
@@ -1278,7 +1304,8 @@ a:focus-visible {
 .zs-seg__label {
   font-family: var(--font-m);
   font-size: 9.5px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.09em;
+  white-space: nowrap;
   opacity: 0.45;
   transition: opacity 200ms ease;
 }
@@ -1539,34 +1566,7 @@ a:focus-visible {
 .ee-shell__line--ok { color: #9fcff0; }
 .ee-shell__line--warn { color: #f4c2d7; }
 .ee-shell__line--dim { color: rgba(168, 204, 232, 0.68); }
-.ee-shell__chips {
-  display: flex;
-  gap: 6px;
-  padding: 6px 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-top: 1px solid rgba(159, 207, 240, 0.1);
-  background: rgba(255, 255, 255, 0.02);
-}
-.ee-shell__chips::-webkit-scrollbar { display: none; }
-.ee-chip {
-  flex-shrink: 0;
-  border: 1px solid rgba(159, 207, 240, 0.24);
-  background: rgba(124, 120, 182, 0.16);
-  color: #bceaff;
-  border-radius: 999px;
-  padding: 3px 9px;
-  font-family: var(--font-m);
-  font-size: 10.5px;
-  cursor: pointer;
-  transition: background 150ms ease, border-color 150ms ease;
-}
-.ee-chip:hover,
-.ee-chip:active {
-  background: rgba(124, 120, 182, 0.38);
-  border-color: #9fcff0;
-  color: #ffffff;
-}
+.ee-shell__log:empty { padding: 0; }
 .ee-shell__form {
   display: flex;
   align-items: center;
@@ -1682,35 +1682,6 @@ a:focus-visible {
 .ee-cat-gate.is-show { display: inline-flex; align-items: center; gap: 5px; }
 .ee-cat-gate:hover { transform: translateY(-1px); background: #ece9fa; }
 
-.ee-dex-pill {
-  position: fixed;
-  left: 16px;
-  bottom: 52px;
-  z-index: 9700;
-  display: none;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(15, 24, 42, 0.84);
-  color: #c8e5f8;
-  border: 1px solid rgba(159, 207, 240, 0.34);
-  backdrop-filter: blur(12px);
-  font-family: var(--font-m);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 8px 22px rgba(10, 18, 36, 0.22);
-  transition: transform 180ms ease, border-color 180ms ease;
-}
-.ee-dex-pill:hover { transform: translateY(-2px); border-color: #9fcff0; }
-.ee-dex-pill.is-complete {
-  background: linear-gradient(135deg, rgba(124, 120, 182, 0.94), rgba(85, 147, 192, 0.94));
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.55);
-}
-body.ee-shell-open .ee-dex-pill { opacity: 0; pointer-events: none; }
-
 /* ==========================================================================
    Arcade & Secret Room Modal Frame
    ========================================================================== */
@@ -1816,20 +1787,6 @@ body.ee-shell-open .ee-dex-pill { opacity: 0; pointer-events: none; }
 .ee-dex-name { font-family: var(--font-b); font-weight: 700; color: #f2f9ff; flex: 1; }
 .ee-dex-state { font-size: 9.5px; color: rgba(154, 203, 232, 0.55); }
 .ee-dex-item.is-found .ee-dex-state { color: #9fcff0; }
-.ee-dex-clue { margin: 4px 0 5px; font-size: 11px; color: rgba(204, 226, 245, 0.78); line-height: 1.5; }
-.ee-dex-spoiler {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: #17233d;
-  color: #17233d;
-  font-family: var(--font-m);
-  font-size: 10px;
-  user-select: text;
-  cursor: text;
-}
-.ee-dex-spoiler::selection { background: var(--dawn-violet); color: #ffffff; }
-.ee-dex-item.is-found .ee-dex-spoiler { color: #9fcff0; background: rgba(159, 207, 240, 0.09); }
 
 .ee-game-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .ee-hud {
@@ -2053,14 +2010,13 @@ body.ee-shell-open .ee-dex-pill { opacity: 0; pointer-events: none; }
   }
   .zs-stage[data-scene="0"] .zs-timeline { background: rgba(9, 17, 36, 0.84); }
   .zs-stage[data-scene="1"] .zs-timeline { background: rgba(235, 246, 253, 0.84); }
-  .zs-segs { gap: 5px; max-width: none; }
-  .zs-seg { padding: 4px 0; }
-  .zs-seg__label { font-size: 8px; letter-spacing: 0; white-space: nowrap; }
+  .zs-segs { display: flex; gap: 9px; max-width: none; }
+  .zs-seg { flex: 1 1 auto; padding: 4px 0; }
+  .zs-seg__label { font-size: 8.5px; letter-spacing: 0.02em; white-space: nowrap; }
   .zs-seg__track { height: 2px; }
   .zs-play-toggle { font-size: 9px; letter-spacing: 0.04em; }
 
   .ee-toast { top: 86px; font-size: 10.5px; max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
-  .ee-dex-pill { left: 12px; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
   .ee-shell { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); width: calc(100vw - 20px); }
   .an-sakuga-bar { border-radius: 14px; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
   .ee-arcade-backdrop { padding: 8px; }
@@ -2075,6 +2031,6 @@ body.ee-shell-open .ee-dex-pill { opacity: 0; pointer-events: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .da-piece__sketch, .da-disc, .da-dial-ripple, .an-plush-cat, .an-morning-halo, .an-mote, .zs-sunbeams::before { animation: none !important; }
+  .zs-scene, .da-piece__sketch, .da-disc, .da-dial-ripple, .an-plush-cat, .an-morning-halo, .an-mote, .zs-sunbeams::before { animation: none !important; }
   .zs-scene, .zs-scene .zs-stagger, .zs-mask__in { transition-duration: 1ms !important; transform: none !important; }
 }
