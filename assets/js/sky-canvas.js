@@ -1,13 +1,15 @@
 /* ==========================================================================
-   Hokutaka Sky Engine — Zero-Dependency Retina 2D Generative Canvas
+   Hokutaka Sky Engine — Cerune 0.13.0 WebAssembly + Retina 2D Generative Canvas
+   - Powered live by `cerune/sky.ceru` compiled via `cerune emit-wat-library`
+     and `wat2wasm` into `assets/cerune/library.wasm` (with JS fallback).
    - 4 curated night skies randomly selected each visit & softly cycled per loop:
        0: astrolabe (天球図 × 星座)
        1: flow      (銀のフローフィールド)
        2: aurora    (水彩オーロラ × 波紋)
        3: orbits    (星の軌道パス)
-   - Seamless sunlit dust motes on Morning & Atelier (spotless white on Profile/Links)
-   - Crisp pinpoint Cerune pass sparkles & mobile finger starlight trails
    ========================================================================== */
+
+import { createLibrary, metadata as ceruneMetadata } from "../cerune/library.mjs";
 
 const SKY_MODES = [
   { id: "astrolabe", label: "天球図 × 星座" },
@@ -88,15 +90,36 @@ function pickInitialSkyIndex() {
   return chosen;
 }
 
-export function mountSkyCanvas(container, { getSceneIdx }) {
+export function mountSkyCanvas(container, { getSceneIdx, onWasmReady } = {}) {
   if (!container) {
     return {
       triggerSparkBurst: () => {},
       nextSky: () => SKY_MODES[0],
       setSky: () => SKY_MODES[0],
-      getSkyMode: () => SKY_MODES[0]
+      getSkyMode: () => SKY_MODES[0],
+      getRuntimeInfo: () => ({ ready: false, engine: "js-fallback", metadata: ceruneMetadata, functions: null })
     };
   }
+
+  // Load real Cerune 0.13.0 WebAssembly module (`cerune/sky.ceru` -> `assets/cerune/library.wasm`)
+  let ceruneFns = null;
+  (async () => {
+    try {
+      const res = await fetch("./assets/cerune/library.wasm");
+      if (!res.ok) return;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const lib = await createLibrary(bytes);
+      ceruneFns = lib.functions;
+      onWasmReady?.({
+        ready: true,
+        engine: "cerune-wasm",
+        metadata: ceruneMetadata,
+        functions: ceruneFns
+      });
+    } catch {
+      // Fall back gracefully to pure JS math if Wasm is unavailable
+    }
+  })();
 
   const canvas = document.createElement("canvas");
   canvas.className = "st-three-canvas";
@@ -153,8 +176,9 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
     if (randomProgress) {
       const warmSteps = 10 + Math.floor(Math.random() * 14);
       for (let s = 0; s < warmSteps; s++) {
-        const n = fbm(x * 0.0022, y * 0.0022);
-        const angle = -0.32 + (n - 0.5) * 2.15;
+        const angle = ceruneFns
+          ? ceruneFns.flow_angle(x, y, 0)
+          : (-0.32 + (fbm(x * 0.0022, y * 0.0022) - 0.5) * 2.15);
         x += Math.cos(angle) * speed * 0.06;
         y += Math.sin(angle) * speed * 0.06;
         pts.push({ x, y });
@@ -291,6 +315,10 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
   }
 
   function nextSky() {
+    if (ceruneFns) {
+      const next = ceruneFns.pick_sky(skyIdx, 0);
+      return applySkyIndex(next);
+    }
     return applySkyIndex(skyIdx + 1);
   }
 
@@ -312,7 +340,9 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
     for (const s of stars) {
       const sx = s.x * W + pxOff * s.depth;
       const sy = s.y * H + pyOff * s.depth;
-      const tw = reducedMotion ? 0.85 : (0.58 + 0.42 * Math.sin(tSec * s.sp + s.ph));
+      const tw = reducedMotion
+        ? 0.85
+        : (ceruneFns ? ceruneFns.twinkle(tSec * s.sp, s.ph) : (0.58 + 0.42 * Math.sin(tSec * s.sp + s.ph)));
       const a = s.baseA * tw * alphaMul;
       ctx.fillStyle = s.col;
       ctx.globalAlpha = a;
@@ -485,8 +515,9 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
         continue;
       }
 
-      const n = fbm(p.x * 0.0022 + tSec * 0.04, p.y * 0.0022 - tSec * 0.025);
-      let angle = -0.32 + (n - 0.5) * 2.15;
+      let angle = ceruneFns
+        ? ceruneFns.flow_angle(p.x, p.y, tSec)
+        : (-0.32 + (fbm(p.x * 0.0022 + tSec * 0.04, p.y * 0.0022 - tSec * 0.025) - 0.5) * 2.15);
       if (pointerActive) {
         const dx = p.x - ptx;
         const dy = p.y - pty;
@@ -556,8 +587,12 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     for (const c of clouds) {
-      const driftX = reducedMotion ? 0 : Math.sin(tSec * c.sx) * 0.08;
-      const driftY = reducedMotion ? 0 : Math.cos(tSec * c.sy) * 0.06;
+      const driftX = reducedMotion
+        ? 0
+        : (ceruneFns ? ceruneFns.aurora_drift(tSec, c.sx, 0.08) : Math.sin(tSec * c.sx) * 0.08);
+      const driftY = reducedMotion
+        ? 0
+        : (ceruneFns ? ceruneFns.aurora_drift(tSec + 1.5707963267948966, c.sy, 0.06) : Math.cos(tSec * c.sy) * 0.06);
       const x = (c.cx + driftX) * W + pxOff * 0.5;
       const y = (c.cy + driftY) * H + pyOff * 0.5;
       const rad = Math.max(W * c.rx, H * c.ry);
@@ -624,6 +659,11 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
       ctx.bezierCurveTo(p1.x, p1.y, p2.x, p2.y, p3.x, p3.y);
       ctx.stroke();
 
+      const evalPt = (t) => (
+        ceruneFns
+          ? { x: ceruneFns.bezier(p0.x, p1.x, p2.x, p3.x, t), y: ceruneFns.bezier(p0.y, p1.y, p2.y, p3.y, t) }
+          : bezierPt(p0, p1, p2, p3, t)
+      );
       if (!reducedMotion) o.t = (o.t + o.speed * dt) % 1.0;
       const segs = 14;
       const trailSpan = 0.085;
@@ -631,8 +671,8 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
         const tA = o.t - (s / segs) * trailSpan;
         const tB = o.t - ((s + 1) / segs) * trailSpan;
         if (tA < 0 || tB < 0 || tA > 1 || tB > 1) continue;
-        const ptA = bezierPt(p0, p1, p2, p3, tA);
-        const ptB = bezierPt(p0, p1, p2, p3, tB);
+        const ptA = evalPt(tA);
+        const ptB = evalPt(tB);
         const env = Math.sin(o.t * Math.PI) * alphaMul;
         const fade = (1 - s / segs) * env;
         ctx.strokeStyle = `rgba(${o.col}, ${(fade * 0.55).toFixed(3)})`;
@@ -642,7 +682,7 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
         ctx.lineTo(ptB.x, ptB.y);
         ctx.stroke();
       }
-      const head = bezierPt(p0, p1, p2, p3, o.t);
+      const head = evalPt(o.t);
       const headEnv = Math.sin(o.t * Math.PI) * alphaMul;
       ctx.fillStyle = `rgba(248, 251, 255, ${(headEnv * 0.9).toFixed(3)})`;
       ctx.beginPath();
@@ -705,8 +745,16 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
   }
 
   let prevNow = performance.now();
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) prevNow = performance.now();
+  });
+
   function loop(now) {
     requestAnimationFrame(loop);
+    if (document.hidden) {
+      prevNow = now;
+      return;
+    }
     const dt = Math.min(0.05, (now - prevNow) / 1000);
     prevNow = now;
     const tSec = now * 0.001;
@@ -754,6 +802,12 @@ export function mountSkyCanvas(container, { getSceneIdx }) {
     triggerSparkBurst,
     nextSky,
     setSky,
-    getSkyMode: () => SKY_MODES[skyIdx]
+    getSkyMode: () => SKY_MODES[skyIdx],
+    getRuntimeInfo: () => ({
+      ready: Boolean(ceruneFns),
+      engine: ceruneFns ? "cerune-wasm" : "js-fallback",
+      metadata: ceruneMetadata,
+      functions: ceruneFns
+    })
   };
 }

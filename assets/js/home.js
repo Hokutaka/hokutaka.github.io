@@ -1,6 +1,21 @@
 import { createArcadeHub } from "./cerune-arcade.js";
 import { initStarSeeker } from "./star-seeker.js";
 import { mountSkyCanvas } from "./sky-canvas.js";
+import { createSiteExperience, OPENING_MODES } from "./site-experience.js";
+import {
+  PROFILES,
+  TARGET_META,
+  loadCeruneCompiler,
+  isCompilerReady,
+  formatLiveSource,
+  compileLiveTarget,
+  highlightEmittedLine,
+  executeLive,
+  getRawEmit
+} from "./cerune-live.js";
+
+const EMIT_CASCADE = ["wat", "llvm", "qbe", "asm", "obj"];
+const ALL_EMIT_KEYS = ["wat", "asm", "llvm", "qbe", "c", "vm", "lir", "obj", "hir", "mir", "ssa", "native", "sashimi"];
 
 const BASE_TRACKS = [
   { artist: "somunia",            secret: false, beatRate: 0.84, dialSec: "19s",  rippleSec: "3.4s" },
@@ -10,151 +25,12 @@ const BASE_TRACKS = [
 const SECRET_TRACK = { artist: "Cerune VM — 0x48 0xC7 (68 GiB Mix)", secret: true, beatRate: 1.88, dialSec: "1.4s", rippleSec: "1.05s" };
 
 const SCENES = [
-  { id: "night",   label: "Top",           duration: 12.2 },
+  { id: "night",   label: "Top",           duration: 13.6 },
   { id: "morning", label: "Intro",         duration: 6.2 },
   { id: "profile", label: "About & Works", duration: 9.5 },
   { id: "atelier", label: "Atelier",       duration: 7.5 },
   { id: "links",   label: "Links",         duration: 9.0 }
 ];
-
-const DIALECTS = [
-  {
-    name: "Classic × Braces",
-    night: [
-      "fn hokutaka() {",
-      '  let dev: infer = ["code", "3d/cad", "wasm"];',
-      '  draw("doodles");',
-      "}"
-    ].join("\n"),
-    about: 'let dev: infer = ["Web", "CAD"];\nlet lab: infer = ["Compiler", "Wasm"];',
-    works: "export { Whitebase, Cerune, Tint };",
-    atelier: 'draw("doodles") |> listen("music");',
-    pages: "import {\n  Blog, Notes, Bookshelf\n};",
-    links: "use { X, GitHub, Pixiv, Skeb };"
-  },
-  {
-    name: "Minimal × Braces",
-    night: [
-      "fn hokutaka() {",
-      '  dev: = ["code", "3d/cad", "wasm"];',
-      '  draw("doodles");',
-      "}"
-    ].join("\n"),
-    about: 'dev: = ["Web", "CAD"];\nlab: = ["Compiler", "Wasm"];',
-    works: "export { Whitebase, Cerune, Tint };",
-    atelier: 'draw("doodles") |> listen("music")',
-    pages: "import { Blog, Notes, Bookshelf }",
-    links: "use { X, GitHub, Pixiv, Skeb }"
-  },
-  {
-    name: "Classic × Indent",
-    night: [
-      "fn hokutaka():",
-      '    let dev: infer = ["code", "3d/cad", "wasm"]',
-      '    draw("doodles")'
-    ].join("\n"),
-    about: 'let dev: infer = ["Web", "CAD"]\nlet lab: infer = ["Compiler", "Wasm"]',
-    works: "export:\n    Whitebase, Cerune, Tint",
-    atelier: 'draw("doodles")\n    |> listen("music")',
-    pages: "import:\n    Blog, Notes, Bookshelf",
-    links: "use: X, GitHub, Pixiv, Skeb"
-  },
-  {
-    name: "Minimal × Indent",
-    night: [
-      "hokutaka():",
-      '    dev: = ["code", "3d/cad", "wasm"]',
-      '    draw("doodles")'
-    ].join("\n"),
-    about: 'dev: = ["Web", "CAD"]\nlab: = ["Compiler", "Wasm"]',
-    works: "export: Whitebase, Cerune, Tint",
-    atelier: 'draw "doodles" |> listen "music"',
-    pages: "import: Blog, Notes, Bookshelf",
-    links: "use: X, GitHub, Pixiv, Skeb"
-  }
-];
-
-const EMIT_TARGETS = {
-  native: {
-    tag: "cerune · native (provenance)",
-    color: 0x8ee0fc,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="kw">mov</span>  rax, @hokutaka  <span class="dim">; src:1:1</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:90ms"><span class="kw">ret</span></span>
-      <span class="da-cl da-cl--hex">48 c7 c0 68 6f 6b 75 c3</span>
-    `
-  },
-  wat: {
-    tag: "cerune · wat (wasm)",
-    color: 0x7ef2be,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms">(<span class="kw">func</span> <span class="reg">$hokutaka</span> (<span class="kw">result</span> i64)</span>
-      <span class="da-cl da-cl--in" style="animation-delay:80ms">  i64.const <span class="num">0x686f6b75</span>)</span>
-      <span class="da-cl da-cl--hex">00 61 73 6d 01 00 00 00</span>
-    `
-  },
-  llvm: {
-    tag: "cerune · llvm ir",
-    color: 0xb9b2ff,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="kw">define</span> i64 <span class="reg">@hokutaka</span>() {</span>
-      <span class="da-cl da-cl--in" style="animation-delay:80ms">  <span class="kw">ret</span> i64 <span class="num">1752132469</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:150ms">}</span>
-    `
-  },
-  qbe: {
-    tag: "cerune · qbe il",
-    color: 0x9de4fd,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="kw">export function</span> l <span class="reg">$hokutaka</span>() {</span>
-      <span class="da-cl da-cl--in" style="animation-delay:80ms"><span class="dim">@start</span>  <span class="kw">ret</span> <span class="num">42</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:150ms">}</span>
-    `
-  },
-  c: {
-    tag: "cerune · c backend",
-    color: 0x8ee0fc,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="kw">int64_t</span> hokutaka(<span class="kw">void</span>) {</span>
-      <span class="da-cl da-cl--in" style="animation-delay:80ms">  <span class="kw">return</span> <span class="num">0x686f6b75</span>; <span class="dim">/* C23 */</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:150ms">}</span>
-    `
-  },
-  vm: {
-    tag: "cerune · bytecode vm",
-    color: 0xb2aaff,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms">0000: <span class="kw">PUSH_STR</span>  <span class="num">"code+doodles"</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:80ms">0004: <span class="kw">CALL_HOST</span> @draw</span>
-      <span class="da-cl da-cl--in" style="animation-delay:150ms">0008: <span class="kw">HALT</span>      <span class="dim">; ok</span></span>
-    `
-  },
-  hir: {
-    tag: "cerune · hir interp",
-    color: 0x7ef2be,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="kw">HirFn</span>(hokutaka) -&gt; <span class="reg">Infer</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:90ms">  └ <span class="kw">Eval</span>: <span class="num">build</span> + <span class="num">draw</span></span>
-    `
-  },
-  lir: {
-    tag: "cerune · lir (regalloc)",
-    color: 0xf9b8d4,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="reg">vreg0</span> -&gt; <span class="kw">rax</span>  <span class="dim">; abi: sysv</span></span>
-      <span class="da-cl da-cl--in" style="animation-delay:80ms"><span class="kw">lea</span>  rax, [rip + @cats]</span>
-      <span class="da-cl da-cl--in" style="animation-delay:150ms"><span class="kw">ret</span></span>
-    `
-  },
-  sashimi: {
-    tag: "sashimi · object emitter",
-    color: 0xf9a8d4,
-    html: `
-      <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="kw">.text</span>  0x0000  hokutaka.o</span>
-      <span class="da-cl da-cl--hex">7f 45 4c 46 02 01 01 00</span>
-    `
-  }
-};
 
 const WHITES_200 = [
   { id: 1,   hex: "#ffffff", name: "Pure White" },
@@ -186,13 +62,16 @@ const state = {
   sceneIdx: 0,
   playing: true,
   hoverPaused: false,
+  welcomeOpen: false,
+  menuOpen: false,
   shellOpen: false,
   overlayOpen: false,
   trackIdx: 0,
   secretTrackUnlocked: false,
   dialectIdx: 0,
   dialectClicks: 0,
-  emitTarget: "native",
+  emitTarget: "wat",
+  emitPinned: false,
   xray: false,
   whiteIdx: 0,
   pathCount: 36,
@@ -213,6 +92,7 @@ let skyEngine = null;
 let director = null;
 let arcade = null;
 let starSeeker = null;
+let siteExp = null;
 let toastTimer = null;
 let keyBuffer = "";
 let keyBufferTimer = null;
@@ -236,15 +116,28 @@ function showToast(msg, duration = 2600) {
   toastTimer = setTimeout(() => el.classList.remove("is-show"), duration);
 }
 
+const SKY_SRC_RE = /"[^"]*"|\b(?:pub|fn|let|mut|return|i32|i64|f64|infer)\b|(?:->|:=|: =|\*|\+)|\b\d+(?:\.\d+)?\b/g;
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 function highlightSkySource(raw) {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/("[^"]*")/g, '<span class="num">$1</span>')
-    .replace(/\b(fn|let|mut|return|i64|infer)\b/g, '<span class="kw">$1</span>')
-    .replace(/(\*|\+|-&gt;|:=|: =)/g, '<span class="op">$1</span>')
-    .replace(/\b(\d+)\b/g, '<span class="num">$1</span>');
+  let out = "";
+  let last = 0;
+  SKY_SRC_RE.lastIndex = 0;
+  let m;
+  while ((m = SKY_SRC_RE.exec(raw)) !== null) {
+    if (m.index > last) out += escapeHtml(raw.slice(last, m.index));
+    const tok = m[0];
+    let cls = "kw";
+    if (tok.startsWith('"') || /^\d/.test(tok)) cls = "num";
+    else if (/^(?:->|:=|: =|\*|\+)$/.test(tok)) cls = "op";
+    out += `<span class="${cls}">${escapeHtml(tok)}</span>`;
+    last = m.index + tok.length;
+  }
+  if (last < raw.length) out += escapeHtml(raw.slice(last));
+  return out;
 }
 
 function highlightCode(raw) {
@@ -259,6 +152,7 @@ function highlightCode(raw) {
 
 function resolveHashScene() {
   const h = window.location.hash.toLowerCase();
+  if (h === "#top" || h === "#night") return 0;
   if (h === "#intro" || h === "#morning") return 1;
   if (h === "#about" || h === "#works" || h === "#profile") return 2;
   if (h === "#atelier") return 3;
@@ -290,30 +184,25 @@ function renderConstellationOverlay() {
 }
 
 function refreshDialectSnippets() {
-  const d = DIALECTS[state.dialectIdx];
-  document.querySelectorAll("[data-dialect-slot]").forEach((el) => {
-    const slot = el.getAttribute("data-dialect-slot");
-    if (d[slot]) el.innerHTML = highlightCode(d[slot]);
-  });
   if (director) director.resetNightSubPhase();
 }
 
 function cycleDialect() {
-  state.dialectIdx = (state.dialectIdx + 1) % DIALECTS.length;
+  state.dialectIdx = (state.dialectIdx + 1) % PROFILES.length;
   state.dialectClicks += 1;
   refreshDialectSnippets();
   if (state.sceneIdx === 0 && director) {
     director.showNightSourceImmediate();
   }
   if (arcade) arcade.unlockSecret("dialect");
-  const d = DIALECTS[state.dialectIdx];
+  const p = PROFILES[state.dialectIdx];
   if (state.dialectClicks % 5 === 0) {
     showToast(`${state.pathCount} paths`, 1400);
   } else {
-    showToast(d.name, 1400);
+    showToast(p.name, 1400);
   }
   if (triggerSparkBurst) triggerSparkBurst(0xb9b2ff, 22, 0.02);
-  return d.name;
+  return p.name;
 }
 
 function toggleXray(force) {
@@ -357,6 +246,7 @@ function spawnPawParade() {
 }
 
 function cycleWhite200() {
+  if (siteExp?.getTheme() === "night") siteExp.setTheme("day", true);
   state.whiteIdx = (state.whiteIdx + 1) % WHITES_200.length;
   const w = WHITES_200[state.whiteIdx];
   document.documentElement.style.setProperty("--day-paper", w.hex);
@@ -420,8 +310,8 @@ function runCeruneCommand(rawInput) {
   if (cmd === "help" || cmd === "?") {
     appendShellLog(
       [
-        "emit <target>  dialect  xray  sky  verify  paths  du  white  cats",
-        "danmaku  catgame  doodle  kiriban  secret  clear"
+        "emit <target>  raw <target>  run <code>  dialect  xray  sky  verify",
+        "theme <day|night>  lang <ja|en>  welcome <mode>  danmaku  catgame  doodle  secret  clear"
       ].join("\n"),
       "dim"
     );
@@ -461,14 +351,45 @@ function runCeruneCommand(rawInput) {
     return;
   }
   if (cmd === "emit") {
-    if (!arg || !EMIT_TARGETS[arg]) {
-      appendShellLog(`targets: ${Object.keys(EMIT_TARGETS).join(", ")}`, "dim");
+    if (!arg || !ALL_EMIT_KEYS.includes(arg)) {
+      appendShellLog(`targets: wat, asm, llvm, qbe, c, vm, lir, obj, hir, mir, ssa`, "dim");
       return;
     }
-    state.emitTarget = arg;
-    director?.goToScene(0);
-    director?.jumpNightToEmit();
-    appendShellLog(`emit -> ${arg}`, "ok");
+    const key = arg === "native" ? "asm" : arg === "sashimi" ? "obj" : arg;
+    loadCeruneCompiler().finally(() => {
+      state.emitTarget = key;
+      state.emitPinned = true;
+      director?.goToScene(0);
+      director?.jumpNightToEmit(key);
+      const res = compileLiveTarget(key);
+      const info = res.live ? `live · ${res.ms.toFixed(1)}ms · ${res.bytes} B` : "ready";
+      appendShellLog(`emit -> ${key} (${info})`, "ok");
+    });
+    return;
+  }
+  if (cmd === "raw" || cmd === "cat") {
+    const key = arg || state.emitTarget;
+    loadCeruneCompiler().then(() => {
+      const text = getRawEmit(key);
+      if (text) appendShellLog(text.slice(0, 900) + (text.length > 900 ? "\n..." : ""), "dim");
+      else appendShellLog(`unknown target: ${key}`, "warn");
+    }).catch((err) => appendShellLog(String(err), "warn"));
+    return;
+  }
+  if (cmd === "run") {
+    const code = raw.slice(3).trim();
+    if (!code) {
+      appendShellLog("usage: run print(6 * 7);", "dim");
+      return;
+    }
+    loadCeruneCompiler().then(() => {
+      try {
+        const out = executeLive(code, "vm");
+        appendShellLog(out.trim() || "(ok)", "ok");
+      } catch (err) {
+        appendShellLog(String(err), "warn");
+      }
+    }).catch((err) => appendShellLog(String(err), "warn"));
     return;
   }
   if (cmd === "dialect" || cmd === "syntax") {
@@ -482,11 +403,28 @@ function runCeruneCommand(rawInput) {
     return;
   }
   if (cmd === "verify" || cmd === "lean" || cmd === "k") {
-    appendShellLog(`verifying ${state.pathCount} paths...`, "dim");
-    setTimeout(() => {
-      appendShellLog(`ok (${state.pathCount}/${state.pathCount})`, "ok");
+    const rt = skyEngine?.getRuntimeInfo();
+    if (rt?.ready && rt.functions) {
+      const f = rt.functions;
+      const err = Math.abs(f.twinkle(1.2, 0.4) - (0.58 + 0.42 * Math.sin(1.6)));
+      const bz = f.bezier(0, 100, 200, 300, 0.5);
+      appendShellLog(
+        `sky.wasm (${rt.metadata.schema}): ${rt.metadata.exports.length} exports live · twinkle Δ=${err.toFixed(5)} · bezier=${bz}`,
+        "ok"
+      );
+    }
+    loadCeruneCompiler().then(() => {
+      const probe = "let a: infer = 6 * 7;\nprint(a);";
+      const t0 = performance.now();
+      const outs = ["hir", "mir", "ssa", "vm"].map((p) => executeLive(probe, p).trim());
+      const ms = (performance.now() - t0).toFixed(1);
+      const ok = outs.every((v) => v === "42");
+      appendShellLog(
+        `compiler.wasm: hir/mir/ssa/vm => [${outs.join(", ")}] ${ok ? "matched" : "mismatch"} (${ms}ms)`,
+        ok ? "ok" : "warn"
+      );
       if (triggerSparkBurst) triggerSparkBurst(0x7ef2be, 42, 0.04);
-    }, 340);
+    }).catch(() => {});
     return;
   }
   if (cmd === "paths" || cmd === "cranelift") {
@@ -526,7 +464,26 @@ function runCeruneCommand(rawInput) {
   if (cmd === "sky" || cmd === "night") {
     const m = arg ? skyEngine?.setSky(arg) : skyEngine?.nextSky();
     director?.goToScene(0);
+    siteExp?.syncMenuState();
     if (m) appendShellLog(`sky -> ${m.id} (${m.label})`, "ok");
+    return;
+  }
+  if (cmd === "theme") {
+    const next = arg === "day" || arg === "night" ? arg : (siteExp?.getTheme() === "night" ? "day" : "night");
+    siteExp?.setTheme(next, true);
+    appendShellLog(`theme -> ${next}`, "ok");
+    return;
+  }
+  if (cmd === "lang" || cmd === "i18n") {
+    const next = arg === "en" || arg === "ja" ? arg : (siteExp?.getLang() === "ja" ? "en" : "ja");
+    siteExp?.setLang(next, true);
+    appendShellLog(`lang -> ${next}`, "ok");
+    return;
+  }
+  if (cmd === "welcome" || cmd === "opening") {
+    const mode = OPENING_MODES.includes(arg) ? arg : OPENING_MODES[Math.floor(Math.random() * OPENING_MODES.length)];
+    openShell(false);
+    siteExp?.playOpening(mode, { resetToTop: true });
     return;
   }
   if (cmd === "cats" || cmd === "nyan" || cmd === "cat") {
@@ -543,19 +500,78 @@ function runCeruneCommand(rawInput) {
    ========================================================================== */
 function startDirector(initialScene = 0) {
   let nightSubPhase = -1;
+  let lastEmitKey = "";
   let lastTypedLen = -1;
+  let cachedSource = "";
+
+  function triggerScanSweep(cssColor) {
+    const scan = document.getElementById("zs-code-scan");
+    const stage = document.querySelector(".da-sky-code-stage");
+    if (stage && cssColor) stage.style.setProperty("--scan-col", cssColor);
+    if (!scan) return;
+    scan.classList.remove("is-sweep");
+    void scan.offsetWidth;
+    scan.classList.add("is-sweep");
+  }
+
+  function renderCompiledLines(target, res, delayStep = 65) {
+    const linesEl = document.getElementById("zs-code-lines");
+    const tagEl = document.getElementById("zs-sky-phase");
+    const telEl = document.getElementById("zs-sky-telemetry");
+    if (!linesEl || !tagEl) return;
+
+    tagEl.textContent = `cerune · ${res.meta.label}`;
+    if (telEl) {
+      if (res.live && res.ms !== null) {
+        telEl.textContent = `live · ${res.ms.toFixed(1)}ms`;
+        telEl.classList.add("is-live");
+      } else {
+        telEl.textContent = "";
+        telEl.classList.remove("is-live");
+      }
+    }
+
+    linesEl.innerHTML = res.lines.map((line, i) => {
+      const isHex = /^00 61 73 6d/.test(line.trim());
+      const cls = isHex ? "da-cl da-cl--hex" : (i === 1 && target === "ssa" ? "da-cl da-cl--fold" : "da-cl da-cl--in");
+      return `<span class="${cls}" style="animation-delay:${i * delayStep}ms">${highlightEmittedLine(line, res.target)}</span>`;
+    }).join("");
+
+    triggerScanSweep(res.meta.css);
+    if (triggerSparkBurst) triggerSparkBurst(res.meta.color, target === "mir" ? 22 : 34, 0.032);
+  }
+
+  function syncEmitButtons(activeKey, isEmitPhase) {
+    const strip = document.getElementById("zs-emit-strip");
+    if (!strip) return;
+    strip.classList.toggle("is-emit-phase", isEmitPhase);
+    strip.querySelectorAll("[data-emit-btn]").forEach((btn) => {
+      btn.classList.toggle("is-on", btn.getAttribute("data-emit-btn") === activeKey);
+    });
+  }
 
   function updateNightCode(sec) {
     const tagEl = document.getElementById("zs-sky-phase");
     const linesEl = document.getElementById("zs-code-lines");
+    const telEl = document.getElementById("zs-sky-telemetry");
     if (!tagEl || !linesEl) return;
 
-    const dialect = DIALECTS[state.dialectIdx];
-    const nightSource = dialect.night;
-    const sub = sec < 3.6 ? 0 : sec < 6.4 ? 1 : sec < 9.3 ? 2 : 3;
+    const profile = PROFILES[state.dialectIdx];
+    const sub = sec < 2.8 ? 0 : sec < 5.0 ? 1 : sec < 7.2 ? 2 : 3;
 
-    if (sub !== nightSubPhase) {
+    // During EMIT phase (7.2s..13.6s), live-cascade across backends unless user pinned one
+    let emitKey = state.emitTarget;
+    if (sub === 3 && !state.emitPinned) {
+      const slot = Math.min(EMIT_CASCADE.length - 1, Math.floor((sec - 7.2) / 1.28));
+      emitKey = EMIT_CASCADE[Math.max(0, slot)];
+    }
+
+    if (sub !== nightSubPhase || (sub === 3 && emitKey !== lastEmitKey)) {
+      const phaseChanged = sub !== nightSubPhase;
       nightSubPhase = sub;
+      if (sub === 3) lastEmitKey = emitKey;
+      else lastEmitKey = "";
+
       const pipe = document.getElementById("zs-sky-pipeline");
       if (pipe) {
         pipe.querySelectorAll("[data-pipe]").forEach((el) => {
@@ -564,41 +580,42 @@ function startDirector(initialScene = 0) {
           el.classList.toggle("is-done", p < sub);
         });
       }
+
       if (sub === 0) {
-        tagEl.textContent = state.dialectIdx === 0 ? "cerune" : `cerune · ${dialect.name.toLowerCase()}`;
+        const fmt = formatLiveSource(profile.id);
+        cachedSource = fmt.code;
+        tagEl.textContent = state.dialectIdx === 0 ? "cerune · sky.ceru" : `cerune · ${profile.name}`;
+        if (telEl) {
+          if (fmt.live && fmt.ms !== null) {
+            telEl.textContent = `live · ${fmt.ms.toFixed(1)}ms`;
+            telEl.classList.add("is-live");
+          } else {
+            telEl.textContent = "";
+            telEl.classList.remove("is-live");
+          }
+        }
         linesEl.innerHTML = "";
         lastTypedLen = -1;
+        syncEmitButtons(state.emitTarget, false);
+        if (phaseChanged) triggerScanSweep("#9fcff0");
       } else if (sub === 1) {
-        tagEl.textContent = "cerune · mir";
-        linesEl.innerHTML = `
-          <span class="da-cl da-cl--in" style="animation-delay:0ms"><span class="dim">bb0:</span></span>
-          <span class="da-cl da-cl--in" style="animation-delay:70ms">  <span class="reg">%0</span> = <span class="kw">call</span> @build(<span class="num">3</span>)</span>
-          <span class="da-cl da-cl--in" style="animation-delay:140ms">  <span class="reg">%1</span> = <span class="kw">nop</span>  <span class="dim">; extra noise</span></span>
-          <span class="da-cl da-cl--in" style="animation-delay:210ms">  <span class="reg">%2</span> = <span class="kw">call</span> @draw(%0)</span>
-          <span class="da-cl da-cl--in" style="animation-delay:280ms">  <span class="kw">ret</span> %2</span>
-        `;
-        if (triggerSparkBurst) triggerSparkBurst(0xb2aaff, 24, 0.015);
+        renderCompiledLines("mir", compileLiveTarget("mir"), 60);
+        syncEmitButtons(state.emitTarget, false);
       } else if (sub === 2) {
-        tagEl.textContent = "cerune · ssa";
-        linesEl.innerHTML = `
-          <span class="da-cl da-cl--dead">  %1 = nop  ; extra noise</span>
-          <span class="da-cl da-cl--fold" style="animation-delay:240ms">  <span class="num">%self</span> = <span class="kw">fuse</span> @code, @doodles</span>
-          <span class="da-cl da-cl--in" style="animation-delay:360ms">  <span class="kw">ret</span> %self</span>
-        `;
-        if (triggerSparkBurst) triggerSparkBurst(0x6ee7b7, 36, 0.025);
+        renderCompiledLines("ssa", compileLiveTarget("ssa"), 65);
+        syncEmitButtons(state.emitTarget, false);
       } else {
-        const target = EMIT_TARGETS[state.emitTarget] || EMIT_TARGETS.native;
-        tagEl.textContent = target.tag;
-        linesEl.innerHTML = target.html;
-        if (triggerSparkBurst) triggerSparkBurst(target.color, 40, 0.06);
+        state.emitTarget = emitKey;
+        renderCompiledLines(emitKey, compileLiveTarget(emitKey), 55);
+        syncEmitButtons(emitKey, true);
       }
     }
 
     if (sub === 0) {
-      const len = Math.floor(Math.min(1, sec / 2.8) * nightSource.length);
+      const len = Math.floor(Math.min(1, sec / 2.3) * cachedSource.length);
       if (len !== lastTypedLen) {
         lastTypedLen = len;
-        linesEl.innerHTML = `<span class="da-cl">${highlightSkySource(nightSource.slice(0, len))}<span class="da-sky-cursor"></span></span>`;
+        linesEl.innerHTML = `<span class="da-cl">${highlightSkySource(cachedSource.slice(0, len))}<span class="da-sky-cursor"></span></span>`;
       }
     }
   }
@@ -632,8 +649,11 @@ function startDirector(initialScene = 0) {
 
     if (state.sceneIdx === 0) {
       nightSubPhase = -1;
+      lastEmitKey = "";
       lastTypedLen = -1;
+      state.emitPinned = false;
     }
+    siteExp?.syncTheaterScene(state.sceneIdx);
   }
 
   function resetScroll() {
@@ -671,6 +691,7 @@ function startDirector(initialScene = 0) {
     // Each new night after finishing a full loop greets with a different sky!
     if (prevIdx === SCENES.length - 1 && nextIdx === 0) {
       skyEngine?.nextSky();
+      siteExp?.syncMenuState();
     }
     const stageEl = document.getElementById("zs-stage");
     if (stageEl) stageEl.setAttribute("data-dir", dir);
@@ -684,20 +705,52 @@ function startDirector(initialScene = 0) {
 
   function resetNightSubPhase() {
     nightSubPhase = -1;
+    lastEmitKey = "";
     lastTypedLen = -1;
     if (state.sceneIdx === 0) updateNightCode(sceneElapsed);
   }
 
   function showNightSourceImmediate() {
-    sceneElapsed = 2.85;
+    sceneElapsed = 2.4;
     nightSubPhase = -1;
+    lastEmitKey = "";
     lastTypedLen = -1;
     updateNightCode(sceneElapsed);
   }
 
-  function jumpNightToEmit() {
-    sceneElapsed = 9.5;
+  function jumpNightPhase(pipeIdx) {
+    const times = [2.2, 3.0, 5.2, 7.4];
+    sceneElapsed = times[pipeIdx] ?? 7.4;
+    if (pipeIdx !== 3) state.emitPinned = false;
     nightSubPhase = -1;
+    lastEmitKey = "";
+    lastTypedLen = -1;
+    updateNightCode(sceneElapsed);
+  }
+
+  function restartTopScene() {
+    if (state.sceneIdx !== 0) {
+      state.sceneIdx = 0;
+      applySceneDOM(null, "next");
+    } else {
+      nightSubPhase = -1;
+      lastEmitKey = "";
+      lastTypedLen = -1;
+      state.emitPinned = false;
+      siteExp?.syncTheaterScene(0);
+    }
+    sceneElapsed = 0;
+    updateNightCode(0);
+  }
+
+  function jumpNightToEmit(targetKey = null) {
+    if (targetKey) {
+      state.emitTarget = targetKey;
+      state.emitPinned = true;
+    }
+    sceneElapsed = 7.6;
+    nightSubPhase = -1;
+    lastEmitKey = "";
     updateNightCode(sceneElapsed);
   }
 
@@ -705,12 +758,22 @@ function startDirector(initialScene = 0) {
   applySceneDOM();
   lastFrameTime = performance.now();
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) lastFrameTime = performance.now();
+  });
+
   const tick = (now) => {
     requestAnimationFrame(tick);
+    if (document.hidden) {
+      lastFrameTime = now;
+      return;
+    }
     const dt = Math.min(0.08, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
 
-    const paused = !state.playing || state.hoverPaused || state.shellOpen || state.overlayOpen;
+    const mobileScrolled = window.innerWidth <= 900 && window.scrollY > 12;
+    const pinnedNight = state.sceneIdx === 0 && state.emitPinned;
+    const paused = !state.playing || state.hoverPaused || state.welcomeOpen || state.menuOpen || state.shellOpen || state.overlayOpen || mobileScrolled || pinnedNight;
     if (!paused) sceneElapsed += dt;
 
     const dur = SCENES[state.sceneIdx].duration;
@@ -728,11 +791,16 @@ function startDirector(initialScene = 0) {
     }
 
     const fills = document.querySelectorAll(".zs-seg__fill");
+    const frac = Math.min(1, sceneElapsed / dur);
     fills.forEach((fill, idx) => {
       if (idx < state.sceneIdx) fill.style.transform = "scaleX(1)";
-      else if (idx === state.sceneIdx) fill.style.transform = `scaleX(${Math.min(1, sceneElapsed / dur)})`;
+      else if (idx === state.sceneIdx) fill.style.transform = `scaleX(${frac})`;
       else fill.style.transform = "scaleX(0)";
     });
+    const theaterFill = document.getElementById("zs-theater-progress-fill");
+    if (theaterFill && state.sceneIdx === 0) {
+      theaterFill.style.transform = `scaleX(${frac})`;
+    }
 
     if (!paused && sceneElapsed >= dur) {
       goToScene(state.sceneIdx + 1, "next");
@@ -741,7 +809,7 @@ function startDirector(initialScene = 0) {
   requestAnimationFrame(tick);
 
   window.addEventListener("wheel", (e) => {
-    if (window.innerWidth <= 900 || state.shellOpen || state.overlayOpen) return;
+    if (window.innerWidth <= 900 || state.welcomeOpen || state.shellOpen || state.overlayOpen || siteExp?.isMenuOpen()) return;
     const primary = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (Math.abs(primary) < 12) return;
     const now = performance.now();
@@ -750,26 +818,48 @@ function startDirector(initialScene = 0) {
     goToScene(state.sceneIdx + (primary > 0 ? 1 : -1), primary > 0 ? "next" : "prev");
   }, { passive: true });
 
-  // Mobile Touch Swipe Scene Switching + Night Sky Finger Starlight Trail!
+  // Mobile Touch Swipe Scene Switching (with tactile horizontal drag feedback) + Night Sky Trail
   let touchStartX = 0;
   let touchStartY = 0;
   let touchStartTime = 0;
   let lastTrailAt = 0;
+  let swipingSceneEl = null;
+
+  function clearSwipeFeedback() {
+    if (swipingSceneEl) {
+      swipingSceneEl.style.removeProperty("--swipe-x");
+      swipingSceneEl.classList.remove("is-swiping");
+      swipingSceneEl = null;
+    }
+  }
 
   window.addEventListener("touchstart", (e) => {
-    if (state.shellOpen || state.overlayOpen || e.touches.length !== 1) return;
+    if (state.welcomeOpen || state.menuOpen || state.shellOpen || state.overlayOpen || e.touches.length !== 1) return;
     const t = e.touches[0];
     touchStartX = t.clientX;
     touchStartY = t.clientY;
     touchStartTime = performance.now();
+    swipingSceneEl = document.querySelector(".zs-scene.is-active");
   }, { passive: true });
 
   window.addEventListener("touchmove", (e) => {
-    if (state.sceneIdx !== 0 || state.shellOpen || state.overlayOpen || e.touches.length !== 1) return;
+    if (state.welcomeOpen || state.menuOpen || state.shellOpen || state.overlayOpen || e.touches.length !== 1) return;
+    const t = e.touches[0];
+
+    if (touchStartTime && swipingSceneEl && window.innerWidth <= 900) {
+      const dx = t.clientX - touchStartX;
+      const dy = t.clientY - touchStartY;
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        const damped = Math.max(-22, Math.min(22, dx * 0.22));
+        swipingSceneEl.classList.add("is-swiping");
+        swipingSceneEl.style.setProperty("--swipe-x", `${damped.toFixed(1)}px`);
+      }
+    }
+
+    if (state.sceneIdx !== 0) return;
     const now = performance.now();
     if (now - lastTrailAt < 55) return;
     lastTrailAt = now;
-    const t = e.touches[0];
     if (triggerSparkBurst) {
       triggerSparkBurst(0x8ee0fc, 7, 0.02, t.clientX / window.innerWidth, t.clientY / window.innerHeight);
     }
@@ -784,8 +874,14 @@ function startDirector(initialScene = 0) {
     }
   }, { passive: true });
 
+  window.addEventListener("touchcancel", () => {
+    touchStartTime = 0;
+    clearSwipeFeedback();
+  }, { passive: true });
+
   window.addEventListener("touchend", (e) => {
-    if (state.shellOpen || state.overlayOpen || !touchStartTime || e.changedTouches.length !== 1) return;
+    clearSwipeFeedback();
+    if (state.welcomeOpen || state.menuOpen || state.shellOpen || state.overlayOpen || !touchStartTime || e.changedTouches.length !== 1) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
@@ -807,7 +903,7 @@ function startDirector(initialScene = 0) {
   requestAnimationFrame(resetScroll);
 
   window.addEventListener("keydown", (e) => {
-    if (state.overlayOpen) return;
+    if (state.overlayOpen || state.welcomeOpen) return;
     const isTypingInput = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA");
 
     if (e.key === "Escape") {
@@ -850,11 +946,18 @@ function startDirector(initialScene = 0) {
       }
       if (keyBuffer.endsWith("sashimi")) {
         keyBuffer = "";
-        state.emitTarget = "sashimi";
-        goToScene(0);
-        jumpNightToEmit();
+        loadCeruneCompiler().finally(() => {
+          goToScene(0);
+          jumpNightToEmit("obj");
+        });
         return;
       }
+    }
+
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key >= "1" && e.key <= "5") {
+      e.preventDefault();
+      goToScene(Number(e.key) - 1);
+      return;
     }
 
     if (e.key === "ArrowDown" || e.key === "ArrowRight") {
@@ -870,7 +973,7 @@ function startDirector(initialScene = 0) {
     }
   });
 
-  const hoverSelector = ".zs-scenes a, .zs-scenes button, .da-work, .da-page-link, .da-social-item";
+  const hoverSelector = ".zs-scenes a, .zs-scenes button, .da-work, .da-social-item, .da-piece, .da-sky-code-stage, #zs-theme-pop";
   document.addEventListener("pointerover", (e) => {
     if (e.target.closest(hoverSelector)) state.hoverPaused = true;
   });
@@ -878,12 +981,15 @@ function startDirector(initialScene = 0) {
     if (!e.relatedTarget || !e.relatedTarget.closest?.(hoverSelector)) state.hoverPaused = false;
   });
 
-  return { goToScene, resetNightSubPhase, showNightSourceImmediate, jumpNightToEmit };
+  return { goToScene, resetNightSubPhase, showNightSourceImmediate, jumpNightPhase, jumpNightToEmit, restartTopScene };
 }
 
 function syncPlayBtn() {
   const btn = document.getElementById("zs-play-btn");
-  if (btn) btn.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+  if (btn) {
+    btn.textContent = state.playing ? "⏸ Pause" : "▶ Play";
+    btn.setAttribute("aria-pressed", String(!state.playing));
+  }
 }
 
 function exposeDevToolsAPI() {
@@ -910,12 +1016,26 @@ function exposeDevToolsAPI() {
     sky: (mode) => {
       const m = mode !== undefined ? skyEngine?.setSky(mode) : skyEngine?.nextSky();
       director?.goToScene(0);
+      siteExp?.syncMenuState();
       if (m) showToast(m.label, 1400);
       return m;
     },
+    theme: (t) => siteExp?.setTheme(t ?? (siteExp?.getTheme() === "night" ? "day" : "night"), true),
+    lang: (l) => siteExp?.setLang(l ?? (siteExp?.getLang() === "ja" ? "en" : "ja"), true),
+    welcome: (mode = "cover") => siteExp?.playOpening(mode, { resetToTop: true }),
     sakuga: () => starSeeker?.openSakuga(),
     white: () => cycleWhite200(),
-    cats: () => spawnPawParade()
+    cats: () => spawnPawParade(),
+    inspect: async (target = "wat") => {
+      await loadCeruneCompiler();
+      return getRawEmit(target);
+    },
+    run: async (code, path = "vm") => {
+      await loadCeruneCompiler();
+      return executeLive(code, path);
+    },
+    get compilerReady() { return isCompilerReady(); },
+    get wasm() { return skyEngine?.getRuntimeInfo() ?? null; }
   };
 
   console.log("%c🐾 cerune.help()", "color:#6a8396;font-family:monospace");
@@ -1019,7 +1139,30 @@ function bindEvents() {
       return;
     }
 
+    const pipeBtn = e.target.closest("[data-pipe]");
+    if (pipeBtn && director) {
+      const p = Number(pipeBtn.getAttribute("data-pipe"));
+      loadCeruneCompiler().finally(() => {
+        director.jumpNightPhase(p);
+      });
+      return;
+    }
+
+    const emitBtn = e.target.closest("[data-emit-btn]");
+    if (emitBtn && director) {
+      const key = emitBtn.getAttribute("data-emit-btn");
+      if (state.emitPinned && state.emitTarget === key) {
+        state.emitPinned = false;
+        return;
+      }
+      loadCeruneCompiler().finally(() => {
+        director.jumpNightToEmit(key);
+      });
+      return;
+    }
+
     if (e.target.closest("[data-dialect-trigger]")) {
+      if (window.getSelection?.().toString().trim()) return;
       cycleDialect();
       return;
     }
@@ -1114,13 +1257,55 @@ function init() {
   bindEvents();
   exposeDevToolsAPI();
 
-  const initialScene = resolveHashScene() ?? 0;
+  const hashScene = resolveHashScene();
+  const initialScene = hashScene ?? 0;
   director = startDirector(initialScene);
   starSeeker = initStarSeeker();
   skyEngine = mountSkyCanvas(document.getElementById("zs-three"), {
     getSceneIdx: () => state.sceneIdx
   });
   triggerSparkBurst = (...args) => skyEngine?.triggerSparkBurst(...args);
+
+  siteExp = createSiteExperience({
+    hasHashTarget: hashScene !== null,
+    getSkyId: () => skyEngine?.getSkyMode()?.id || "astrolabe",
+    getRuntimeInfo: () => skyEngine?.getRuntimeInfo(),
+    onSelectSky: (skyId) => {
+      skyEngine?.setSky(skyId);
+      if (state.sceneIdx !== 0) director?.goToScene(0);
+    },
+    onWelcomeBlockingChange: (blocking) => {
+      state.welcomeOpen = blocking;
+    },
+    onMenuOpenChange: (open) => {
+      state.menuOpen = open;
+    },
+    onStartScene0: () => {
+      director?.restartTopScene();
+    },
+    onOpeningReveal: () => {
+      triggerSparkBurst?.(0x8ee0fc, 20, 0.022);
+    },
+    onEnterFromTheater: () => {
+      director?.goToScene(1, "next");
+    },
+    isCompilerReady
+  });
+
+  // Non-blocking background load of the real Cerune 0.13.0 Wasm compiler
+  const warmCompiler = () => {
+    loadCeruneCompiler()
+      .then(() => {
+        siteExp?.notifyCompilerReady();
+        if (state.sceneIdx === 0 && !state.welcomeOpen) director?.resetNightSubPhase();
+      })
+      .catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(warmCompiler, { timeout: 600 });
+  } else {
+    setTimeout(warmCompiler, 180);
+  }
 }
 
 if (document.readyState === "loading") {

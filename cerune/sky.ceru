@@ -1,0 +1,125 @@
+// hokutaka.dev — Generative Night Sky Engine written in Cerune 0.13.0
+// Compiled to WebAssembly via `cerune emit-wat-library` + `wat2wasm`.
+
+const PI: f64 = 3.141592653589793;
+const TAU: f64 = 6.283185307179586;
+const HALF_PI: f64 = 1.5707963267948966;
+
+fn floor_i32(v: f64) -> i32 {
+    mut x: f64 = v;
+    mut acc: i32 = 0;
+    if x < 0.0 {
+        mut n: i32 = 1;
+        while x + f64(n) < 0.0 {
+            n = n * 2;
+        }
+        x = x + f64(n);
+        acc = acc - n;
+    }
+    mut step: i32 = 1;
+    while f64(step) * 2.0 <= x {
+        step = step * 2;
+    }
+    while step >= 1 {
+        let fs: f64 = f64(step);
+        if x >= fs {
+            x = x - fs;
+            acc = acc + step;
+        }
+        step = step / 2;
+    }
+    return acc;
+}
+
+fn fract_unit(v: f64) -> f64 {
+    mut x: f64 = v;
+    if x < 0.0 {
+        mut n: f64 = 1.0;
+        while x + n < 0.0 {
+            n = n * 2.0;
+        }
+        x = x + n;
+    }
+    mut step: f64 = 1.0;
+    while step * 2.0 <= x {
+        step = step * 2.0;
+    }
+    while step >= 1.0 {
+        if x >= step {
+            x = x - step;
+        }
+        step = step * 0.5;
+    }
+    return x;
+}
+
+pub fn wave(angle: f64) -> f64 {
+    let unit: infer = fract_unit((angle + PI) / TAU);
+    mut x: f64 = unit * TAU - PI;
+    if x > HALF_PI {
+        x = PI - x;
+    } else if x < -HALF_PI {
+        x = -PI - x;
+    }
+    let x2: infer = x * x;
+    return x * (1.0 - x2 * (0.16666666666666666 - x2 * (0.008333333333333333 - x2 * 0.0001984126984126984)));
+}
+
+pub fn twinkle(t: f64, ph: f64) -> f64 {
+    let s: infer = wave(t + ph);
+    return 0.58 + 0.42 * s;
+}
+
+pub fn bezier(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
+    let u: infer = 1.0 - t;
+    let uu: infer = u * u;
+    let tt: infer = t * t;
+    return uu * u * p0 + 3.0 * uu * t * p1 + 3.0 * u * tt * p2 + tt * t * p3;
+}
+
+pub fn aurora_drift(t: f64, speed: f64, amp: f64) -> f64 {
+    return wave(t * speed) * amp;
+}
+
+fn hash2(ix: i32, iy: i32) -> f64 {
+    let raw: i64 = (i64(ix) * 1619 + i64(iy) * 31337 + 1013904223) % 104729;
+    mut n: i64 = raw;
+    if n < 0 {
+        n = n + 104729;
+    }
+    let mix: i64 = (n * n * 31 + n * 733) % 10007;
+    return f64(mix) / 10007.0;
+}
+
+fn noise2(x: f64, y: f64) -> f64 {
+    let ix: i32 = floor_i32(x);
+    let iy: i32 = floor_i32(y);
+    let fx: infer = x - f64(ix);
+    let fy: infer = y - f64(iy);
+    let ux: infer = fx * fx * (3.0 - 2.0 * fx);
+    let uy: infer = fy * fy * (3.0 - 2.0 * fy);
+    let a: infer = hash2(ix, iy);
+    let b: infer = hash2(ix + 1, iy);
+    let c: infer = hash2(ix, iy + 1);
+    let d: infer = hash2(ix + 1, iy + 1);
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+pub fn flow_angle(x: f64, y: f64, t: f64) -> f64 {
+    let nx: infer = x * 0.0022 + t * 0.04;
+    let ny: infer = y * 0.0022 - t * 0.025;
+    let fbm: infer = noise2(nx, ny) * 0.65 + noise2(nx * 2.03 + 11.4, ny * 2.03 + 7.2) * 0.35;
+    return -0.32 + (fbm - 0.5) * 2.15;
+}
+
+pub fn pick_sky(prev: i32, seed: i32) -> i32 {
+    mut s: i32 = seed;
+    if s < 0 {
+        s = -s;
+    }
+    if prev < 0 || prev >= 4 {
+        return s % 4;
+    }
+    let step: i32 = (s % 3) + 1;
+    return (prev + step) % 4;
+}

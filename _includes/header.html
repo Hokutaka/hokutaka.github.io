@@ -1,6 +1,6 @@
     <header class="header">
       <div class="header__inner">
-        <a class="logo" href="/" aria-label="トップページ">🐾 Powered by cats.</a>
+        <a class="logo" href="/#top" aria-label="トップページ">🐾 Powered by cats.</a>
 
         <nav class="navigation" aria-label="メインナビゲーション">
           <a href="/#intro">Intro</a>
@@ -11,6 +11,10 @@
           <a href="/blog/"{% if page.url contains '/blog' %} class="is-current" aria-current="page"{% endif %}>Blog</a>
           <a href="/notes/"{% if page.url contains '/notes' %} class="is-current" aria-current="page"{% endif %}>Notes</a>
           <a href="/books/"{% if page.url contains '/books' %} class="is-current" aria-current="page"{% endif %}>Bookshelf</a>
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="テーマ切替" aria-pressed="false" title="テーマ切替">
+            <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></svg>
+            <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+          </button>
         </nav>
       </div>
     </header>
