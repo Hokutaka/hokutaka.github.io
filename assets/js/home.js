@@ -11,7 +11,11 @@ import {
   compileLiveTarget,
   highlightEmittedLine,
   executeLive,
-  getRawEmit
+  getRawEmit,
+  getEditableSource,
+  applyCustomSource,
+  resetCustomSource,
+  isCustomSource
 } from "./cerune-live.js";
 
 const EMIT_CASCADE = ["wat", "llvm", "qbe", "asm", "obj"];
@@ -72,6 +76,7 @@ const state = {
   dialectClicks: 0,
   emitTarget: "wat",
   emitPinned: false,
+  editingCode: false,
   xray: false,
   whiteIdx: 0,
   pathCount: 36,
@@ -523,7 +528,8 @@ function startDirector(initialScene = 0) {
     tagEl.textContent = `cerune · ${res.meta.label}`;
     if (telEl) {
       if (res.live && res.ms !== null) {
-        telEl.textContent = `live · ${res.ms.toFixed(1)}ms`;
+        const pinTag = state.emitPinned && target === state.emitTarget ? " · pinned" : "";
+        telEl.textContent = `live · ${res.ms.toFixed(1)}ms${pinTag}`;
         telEl.classList.add("is-live");
       } else {
         telEl.textContent = "";
@@ -584,7 +590,9 @@ function startDirector(initialScene = 0) {
       if (sub === 0) {
         const fmt = formatLiveSource(profile.id);
         cachedSource = fmt.code;
-        tagEl.textContent = state.dialectIdx === 0 ? "cerune · sky.ceru" : `cerune · ${profile.name}`;
+        tagEl.textContent = state.dialectIdx === 0
+          ? (isCustomSource() ? "cerune · sky.ceru *" : "cerune · sky.ceru")
+          : `cerune · ${profile.name}`;
         if (telEl) {
           if (fmt.live && fmt.ms !== null) {
             telEl.textContent = `live · ${fmt.ms.toFixed(1)}ms`;
@@ -647,6 +655,7 @@ function startDirector(initialScene = 0) {
       btn.classList.toggle("is-done", target < state.sceneIdx);
     });
 
+    if (state.sceneIdx !== 0 && state.editingCode) closeCodeEditor();
     if (state.sceneIdx === 0) {
       nightSubPhase = -1;
       lastEmitKey = "";
@@ -772,12 +781,13 @@ function startDirector(initialScene = 0) {
     lastFrameTime = now;
 
     const mobileScrolled = window.innerWidth <= 900 && window.scrollY > 12;
-    const pinnedNight = state.sceneIdx === 0 && state.emitPinned;
+    const pinnedNight = state.sceneIdx === 0 && (state.emitPinned || state.editingCode);
     const paused = !state.playing || state.hoverPaused || state.welcomeOpen || state.menuOpen || state.shellOpen || state.overlayOpen || mobileScrolled || pinnedNight;
     if (!paused) sceneElapsed += dt;
 
     const dur = SCENES[state.sceneIdx].duration;
     const horizon = document.querySelector(".zs-horizon");
+    if (state.sceneIdx !== 0 && state.editingCode) closeCodeEditor();
     if (state.sceneIdx === 0) {
       updateNightCode(sceneElapsed);
       if (horizon) {
@@ -907,6 +917,7 @@ function startDirector(initialScene = 0) {
     const isTypingInput = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA");
 
     if (e.key === "Escape") {
+      if (state.editingCode) { closeCodeEditor(); return; }
       if (state.shellOpen) { openShell(false); return; }
       if (state.xray) { toggleXray(false); return; }
       return;
@@ -1041,7 +1052,104 @@ function exposeDevToolsAPI() {
   console.log("%c🐾 cerune.help()", "color:#6a8396;font-family:monospace");
 }
 
+let editCompileTimer = null;
+
+function compileEditorInput(immediate = false) {
+  const ta = document.getElementById("zs-code-textarea");
+  const msg = document.getElementById("zs-code-editmsg");
+  const tel = document.getElementById("zs-sky-telemetry");
+  if (!ta) return;
+
+  const run = () => {
+    loadCeruneCompiler().then(() => {
+      const res = applyCustomSource(ta.value);
+      if (res.ok) {
+        skyEngine?.setTwinkleParams({ base: res.base, amp: res.amp, speed: res.speed });
+        if (msg) {
+          msg.textContent = `compiled · ${res.ms.toFixed(1)}ms · sky updated`;
+          msg.classList.remove("is-err");
+        }
+        if (tel) {
+          tel.textContent = `live · ${res.ms.toFixed(1)}ms`;
+          tel.classList.add("is-live");
+        }
+        if (triggerSparkBurst) triggerSparkBurst(0x7ef2be, 18, 0.024);
+      } else if (msg) {
+        msg.textContent = res.error;
+        msg.classList.add("is-err");
+      }
+    }).catch(() => {
+      if (msg) {
+        msg.textContent = "compiler unavailable";
+        msg.classList.add("is-err");
+      }
+    });
+  };
+
+  clearTimeout(editCompileTimer);
+  if (immediate) run();
+  else editCompileTimer = setTimeout(run, 260);
+}
+
+function openCodeEditor() {
+  const linesEl = document.getElementById("zs-code-lines");
+  const boxEl = document.getElementById("zs-code-editbox");
+  const ta = document.getElementById("zs-code-textarea");
+  const btn = document.getElementById("zs-code-edit-btn");
+  const msg = document.getElementById("zs-code-editmsg");
+  const tagEl = document.getElementById("zs-sky-phase");
+  if (!linesEl || !boxEl || !ta) return;
+
+  state.editingCode = true;
+  linesEl.hidden = true;
+  boxEl.hidden = false;
+  ta.value = getEditableSource();
+  if (btn) btn.classList.add("is-on");
+  if (tagEl) tagEl.textContent = "cerune · edit sky.ceru";
+  if (msg) {
+    msg.textContent = "live compile · edit twinkle()";
+    msg.classList.remove("is-err");
+  }
+  loadCeruneCompiler().catch(() => {});
+  setTimeout(() => ta.focus(), 30);
+}
+
+function closeCodeEditor(skipRefresh = false) {
+  const linesEl = document.getElementById("zs-code-lines");
+  const boxEl = document.getElementById("zs-code-editbox");
+  const ta = document.getElementById("zs-code-textarea");
+  const btn = document.getElementById("zs-code-edit-btn");
+  if (!linesEl || !boxEl) return;
+
+  if (editCompileTimer) {
+    clearTimeout(editCompileTimer);
+    editCompileTimer = null;
+    if (ta && isCompilerReady()) {
+      const res = applyCustomSource(ta.value);
+      if (res.ok) skyEngine?.setTwinkleParams({ base: res.base, amp: res.amp, speed: res.speed });
+    }
+  }
+  state.editingCode = false;
+  boxEl.hidden = true;
+  linesEl.hidden = false;
+  if (btn) btn.classList.remove("is-on");
+  if (!skipRefresh && state.sceneIdx === 0) director?.showNightSourceImmediate();
+}
+
 function bindEvents() {
+  const codeTa = document.getElementById("zs-code-textarea");
+  if (codeTa) {
+    codeTa.addEventListener("input", () => compileEditorInput(false));
+    codeTa.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        compileEditorInput(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeCodeEditor();
+      }
+    });
+  }
   document.addEventListener("selectionchange", () => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) return;
@@ -1141,6 +1249,7 @@ function bindEvents() {
 
     const pipeBtn = e.target.closest("[data-pipe]");
     if (pipeBtn && director) {
+      if (state.editingCode) closeCodeEditor(true);
       const p = Number(pipeBtn.getAttribute("data-pipe"));
       loadCeruneCompiler().finally(() => {
         director.jumpNightPhase(p);
@@ -1150,9 +1259,11 @@ function bindEvents() {
 
     const emitBtn = e.target.closest("[data-emit-btn]");
     if (emitBtn && director) {
+      if (state.editingCode) closeCodeEditor(true);
       const key = emitBtn.getAttribute("data-emit-btn");
       if (state.emitPinned && state.emitTarget === key) {
         state.emitPinned = false;
+        director.resetNightSubPhase();
         return;
       }
       loadCeruneCompiler().finally(() => {
@@ -1161,7 +1272,31 @@ function bindEvents() {
       return;
     }
 
+    if (e.target.closest("[data-code-edit]")) {
+      if (state.editingCode) closeCodeEditor();
+      else openCodeEditor();
+      return;
+    }
+    if (e.target.closest("[data-code-done]")) {
+      closeCodeEditor();
+      return;
+    }
+    if (e.target.closest("[data-code-reset]")) {
+      const def = resetCustomSource();
+      skyEngine?.setTwinkleParams(def);
+      const ta = document.getElementById("zs-code-textarea");
+      const msg = document.getElementById("zs-code-editmsg");
+      if (ta) ta.value = getEditableSource();
+      if (msg) {
+        msg.textContent = "reset · default sky.ceru";
+        msg.classList.remove("is-err");
+      }
+      director?.resetNightSubPhase();
+      return;
+    }
+
     if (e.target.closest("[data-dialect-trigger]")) {
+      if (state.editingCode || e.target.closest("#zs-code-editbox")) return;
       if (window.getSelection?.().toString().trim()) return;
       cycleDialect();
       return;

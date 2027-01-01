@@ -7,13 +7,26 @@
      and multi-path `execute` (hir, mir, ssa, vm) right inside the browser.
    ========================================================================== */
 
-export const DEMO_SOURCE = [
-  "fn wave(x: f64) -> f64 { return x - x * x * x * 0.1666667; }",
+const WAVE_HELPER = "fn wave(x: f64) -> f64 { return x - x * x * x * 0.1666667; }";
+export const DEFAULT_TWINKLE = [
   "pub fn twinkle(t: f64, ph: f64) -> f64 {",
   "    let s: infer = wave(t + ph);",
   "    return 0.58 + 0.42 * s;",
   "}"
 ].join("\n");
+
+export const DEMO_SOURCE = `${WAVE_HELPER}\n${DEFAULT_TWINKLE}`;
+
+let activeTwinkle = DEFAULT_TWINKLE;
+let activeSource = DEMO_SOURCE;
+
+export function getEditableSource() {
+  return activeTwinkle;
+}
+
+export function isCustomSource() {
+  return activeTwinkle.trim() !== DEFAULT_TWINKLE.trim();
+}
 
 export const PROFILES = [
   { id: "let_infer", name: "let + infer" },
@@ -302,8 +315,7 @@ function distillLiveOutput(target, raw) {
             .replace(/module_1_/g, "")
             .replace(/@\d+/g, "")
             .replace(/:f64/g, "")
-            .replace(/0\.58f64/g, "0.58")
-            .replace(/0\.42f64/g, "0.42")
+            .replace(/(\d+\.\d+)f64/g, "$1")
             .replace(/#\d+\s+(?=(?:call|add\.f64|mul\.f64|0\.|%))/g, ""),
           48
         )
@@ -398,7 +410,7 @@ export function formatLiveSource(profileId) {
   if (compilerMod) {
     const t0 = performance.now();
     try {
-      const formatted = compilerMod.format_source(DEMO_SOURCE, profileId);
+      const formatted = compilerMod.format_source(activeSource, profileId);
       const ms = performance.now() - t0;
       return {
         live: true,
@@ -408,6 +420,9 @@ export function formatLiveSource(profileId) {
     } catch {
       // fall through
     }
+  }
+  if (isCustomSource()) {
+    return { live: false, ms: null, code: activeTwinkle };
   }
   // Instant pre-load fallback matching exact Cerune 0.13 fmt output
   const map = {
@@ -426,7 +441,7 @@ export function compileLiveTarget(target) {
   if (compilerMod) {
     const t0 = performance.now();
     try {
-      const raw = compilerMod.emit_target(DEMO_SOURCE, key);
+      const raw = compilerMod.emit_target(activeSource, key);
       const ms = performance.now() - t0;
       rawCache.set(key, raw);
       const lines = distillLiveOutput(key, raw);
@@ -455,6 +470,62 @@ export function compileLiveTarget(target) {
   };
 }
 
+export function applyCustomSource(twinkleCode) {
+  const trimmed = String(twinkleCode || "").trim();
+  if (!trimmed) return { ok: false, error: "empty source" };
+  const candidate = trimmed.includes("fn wave(") ? trimmed : `${WAVE_HELPER}\n${trimmed}`;
+  if (!compilerMod) {
+    return { ok: false, error: "compiler loading..." };
+  }
+  const t0 = performance.now();
+  try {
+    // 1. Real Cerune compile check (WAT emit)
+    const rawWat = compilerMod.emit_target(candidate, "wat");
+    // 2. Real Cerune VM probe to measure actual twinkle(t, ph) curve for live night-sky sync
+    const probe = [
+      candidate,
+      "print(twinkle(0.0, 0.0));",
+      "print(twinkle(1.57, 0.0));",
+      "print(twinkle(-1.57, 0.0));",
+      "print(twinkle(0.4, 0.0));"
+    ].join("\n");
+    const out = compilerMod.execute(probe, "vm");
+    const nums = out.trim().split(/\s+/).map(Number);
+    const ms = performance.now() - t0;
+
+    let base = 0.58;
+    let amp = 0.42;
+    let speed = 1.0;
+    if (nums.length >= 4 && nums.every(Number.isFinite)) {
+      const [v0, vHi, vLo, v04] = nums;
+      base = Math.max(0.08, Math.min(1.35, v0));
+      amp = Math.max(-1.1, Math.min(1.1, (vHi - vLo) / (2 * 0.925)));
+      if (Math.abs(amp) > 0.04) {
+        const slope = (v04 - v0) / (amp * 0.3893);
+        if (Number.isFinite(slope) && Math.abs(slope) > 0.1) {
+          speed = Math.max(0.35, Math.min(3.5, Math.abs(slope)));
+        }
+      }
+    }
+
+    activeTwinkle = trimmed;
+    activeSource = candidate;
+    rawCache.clear();
+    rawCache.set("wat", rawWat);
+    return { ok: true, ms, base, amp, speed };
+  } catch (err) {
+    const msg = String(err).replace(/^Error:\s*/i, "").split(/\r?\n/)[0].slice(0, 88);
+    return { ok: false, error: msg || "compile error" };
+  }
+}
+
+export function resetCustomSource() {
+  activeTwinkle = DEFAULT_TWINKLE;
+  activeSource = DEMO_SOURCE;
+  rawCache.clear();
+  return { base: 0.58, amp: 0.42, speed: 1.0 };
+}
+
 export function executeLive(source, path = "vm") {
   if (!compilerMod) return null;
   return compilerMod.execute(source, path);
@@ -464,7 +535,7 @@ export function getRawEmit(target) {
   const key = target === "native" ? "asm" : target === "sashimi" ? "obj" : target;
   if (rawCache.has(key)) return rawCache.get(key);
   if (!compilerMod) return null;
-  const raw = compilerMod.emit_target(DEMO_SOURCE, key);
+  const raw = compilerMod.emit_target(activeSource, key);
   rawCache.set(key, raw);
   return raw;
 }

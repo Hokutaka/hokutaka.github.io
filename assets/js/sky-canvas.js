@@ -97,6 +97,7 @@ export function mountSkyCanvas(container, { getSceneIdx, onWasmReady } = {}) {
       nextSky: () => SKY_MODES[0],
       setSky: () => SKY_MODES[0],
       getSkyMode: () => SKY_MODES[0],
+      setTwinkleParams: () => {},
       getRuntimeInfo: () => ({ ready: false, engine: "js-fallback", metadata: ceruneMetadata, functions: null })
     };
   }
@@ -136,6 +137,22 @@ export function mountSkyCanvas(container, { getSceneIdx, onWasmReady } = {}) {
   let skyFade = 1;
   let nightAlpha = getSceneIdx() === 0 ? 1 : 0;
   let dayMoteAlpha = (getSceneIdx() === 1 || getSceneIdx() === 3) ? 1 : 0;
+
+  // Live twinkle curve parameters (updated dynamically when user edits Cerune source!)
+  let twBase = 0.58;
+  let twAmp = 0.42;
+  let twSpeed = 1.0;
+  let twBaseTarget = 0.58;
+  let twAmpTarget = 0.42;
+  let twSpeedTarget = 1.0;
+  let isCustomTwinkle = false;
+
+  function setTwinkleParams({ base = 0.58, amp = 0.42, speed = 1.0 } = {}) {
+    twBaseTarget = base;
+    twAmpTarget = amp;
+    twSpeedTarget = speed;
+    isCustomTwinkle = Math.abs(base - 0.58) > 0.005 || Math.abs(amp - 0.42) > 0.005 || Math.abs(speed - 1.0) > 0.02;
+  }
 
   // Damped pointer & tilt parallax
   let mx = 0.5;
@@ -337,13 +354,22 @@ export function mountSkyCanvas(container, { getSceneIdx, onWasmReady } = {}) {
   }
 
   function drawPinpointStars(tSec, pxOff, pyOff, alphaMul) {
+    twBase += (twBaseTarget - twBase) * 0.08;
+    twAmp += (twAmpTarget - twAmp) * 0.08;
+    twSpeed += (twSpeedTarget - twSpeed) * 0.08;
     for (const s of stars) {
       const sx = s.x * W + pxOff * s.depth;
       const sy = s.y * H + pyOff * s.depth;
-      const tw = reducedMotion
-        ? 0.85
-        : (ceruneFns ? ceruneFns.twinkle(tSec * s.sp, s.ph) : (0.58 + 0.42 * Math.sin(tSec * s.sp + s.ph)));
-      const a = s.baseA * tw * alphaMul;
+      let tw;
+      if (reducedMotion) {
+        tw = 0.85;
+      } else if (!isCustomTwinkle && ceruneFns) {
+        tw = ceruneFns.twinkle(tSec * s.sp, s.ph);
+      } else {
+        const w = ceruneFns ? ceruneFns.wave(tSec * s.sp * twSpeed + s.ph) : Math.sin(tSec * s.sp * twSpeed + s.ph);
+        tw = Math.max(0.06, Math.min(1.4, twBase + twAmp * w));
+      }
+      const a = Math.min(1, s.baseA * tw * alphaMul);
       ctx.fillStyle = s.col;
       ctx.globalAlpha = a;
       ctx.beginPath();
@@ -802,6 +828,7 @@ export function mountSkyCanvas(container, { getSceneIdx, onWasmReady } = {}) {
     triggerSparkBurst,
     nextSky,
     setSky,
+    setTwinkleParams,
     getSkyMode: () => SKY_MODES[skyIdx],
     getRuntimeInfo: () => ({
       ready: Boolean(ceruneFns),

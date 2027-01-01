@@ -145,6 +145,16 @@
     return 0.58 + 0.42 * s;
 }</span>
             </div>
+            <div class="da-code-editbox" id="zs-code-editbox" hidden>
+              <textarea class="da-code-textarea" id="zs-code-textarea" rows="4" spellcheck="false" autocomplete="off" aria-label="Cerune source editor"></textarea>
+              <div class="da-code-editbar">
+                <span class="da-code-editmsg" id="zs-code-editmsg"></span>
+                <div class="da-code-editacts">
+                  <button type="button" class="da-edit-act" data-code-reset>reset</button>
+                  <button type="button" class="da-edit-act is-primary" data-code-done>done</button>
+                </div>
+              </div>
+            </div>
             <div class="da-emit-strip" id="zs-emit-strip" role="group" aria-label="出力バックエンド">
               <button type="button" class="da-emit-btn is-on" data-emit-btn="wat">wat</button>
               <button type="button" class="da-emit-btn" data-emit-btn="llvm">llvm</button>
@@ -154,6 +164,7 @@
               <button type="button" class="da-emit-btn" data-emit-btn="vm">vm</button>
               <button type="button" class="da-emit-btn" data-emit-btn="lir">lir</button>
               <button type="button" class="da-emit-btn" data-emit-btn="obj">obj</button>
+              <button type="button" class="da-emit-btn da-emit-btn--edit" id="zs-code-edit-btn" data-code-edit>edit</button>
             </div>
           </div>
         </div>
@@ -274,7 +285,7 @@
 
           <div class="da-atelier__subrow">
             <div class="da-piece da-piece--sketch zs-stagger" data-delay="2" data-ir="call @draw(&quot;doodles&quot;)">
-              <img class="da-piece__sketch" data-doodle-trigger src="./assets/images/creative-workspace-placeholder.png" alt="作業机スケッチ">
+              <img class="da-piece__sketch" data-doodle-trigger src="./assets/images/atelier-sketch.webp" width="768" height="512" loading="lazy" decoding="async" alt="作業机スケッチ">
               <span class="da-piece__label" data-i18n="atelier.sketch">らくがき</span>
               <span class="da-piece__sub"><span data-i18n="atelier.archive">イラストまとめ →</span> <a href="https://www.pixiv.net/users/10787250" target="_blank" rel="noopener noreferrer">Pixiv ↗</a></span>
             </div>
@@ -301,8 +312,7 @@
                   </span>
                 </div>
                 <div class="an-beat-wrap">
-                  <div class="an-beat-shadow" id="an-beat-shadow" aria-hidden="true"></div>
-                  <canvas class="an-cel-canvas an-cel-canvas--beat" id="an-beat-canvas" aria-label="ステップするキャラクター"></canvas>
+                  <canvas class="an-cel-canvas an-cel-canvas--beat" id="an-beat-canvas" aria-label="歩くキャラクター"></canvas>
                 </div>
               </div>
             </div>

@@ -1,13 +1,12 @@
 /* ==========================================================================
    Original Character 24fps Sakuga + 60fps Retina Compositing Engine
-   - Crisp RGB 4:4:4 lossless WebP sprites (600x600 per cell, spine-locked)
+   - Crisp WebP sprites (Retina-matched resolution, spine-locked, dynamic cell sizing)
    - Zero CSS filter/scale raster blur (drawn directly in dpr-scaled Canvas)
    - Authentic 24fps anime spacing + 60fps camera push-in, landing cushion
      spring, dynamic contact shadow, and hand-drawn blink-smile idle
    ========================================================================== */
 
 const SPRITE_BASE = "./assets/sprites/";
-const CELL_PX = 600;
 
 const CUTS = {
   wheel: {
@@ -40,11 +39,40 @@ const CUTS = {
     t: [6, 4, 4, 5, 4, 4, 5, 6, 10],
     shadow: [1.0, 0.92, 0.86, 0.86, 0.88, 0.92, 0.98, 1.02, 1.04]
   },
-  beat: {
-    label: "Beat",
-    sheet: "beat.webp",
-    t: [3, 3, 3, 3, 3, 3, 3, 3, 4],
-    shadow: [1.04, 0.96, 0.88, 0.82, 0.78, 0.82, 0.9, 1.06, 1.02]
+  walk: {
+    label: "Steps",
+    sheet: "walk.webp",
+    cols: 3,
+    rows: 2,
+    baseRate: 0.82,
+    t: [4, 4, 4, 4, 4, 4],
+    footShadows: [
+      { cx: 0.438, rx: 0.113, spots: [{ cx: 0.438, rx: 0.095 }] },
+      { cx: 0.423, rx: 0.085, spots: [{ cx: 0.423, rx: 0.055 }] },
+      { cx: 0.435, rx: 0.085, spots: [{ cx: 0.435, rx: 0.055 }] },
+      { cx: 0.505, rx: 0.085, spots: [{ cx: 0.505, rx: 0.053 }] },
+      { cx: 0.496, rx: 0.085, spots: [{ cx: 0.496, rx: 0.051 }] },
+      { cx: 0.491, rx: 0.085, spots: [{ cx: 0.491, rx: 0.051 }] }
+    ],
+    shadow: [1, 1, 1, 1, 1, 1]
+  },
+  paces: {
+    label: "Paces",
+    sheet: "paces.webp",
+    cols: 4,
+    rows: 2,
+    baseRate: 0.78,
+    t: [3, 3, 3, 3, 3, 3, 3],
+    footShadows: [
+      { cx: 0.545, rx: 0.220, spots: [{ cx: 0.351, rx: 0.066 }, { cx: 0.743, rx: 0.063 }] },
+      { cx: 0.521, rx: 0.096, spots: [{ cx: 0.521, rx: 0.079 }] },
+      { cx: 0.540, rx: 0.100, spots: [{ cx: 0.540, rx: 0.083 }] },
+      { cx: 0.624, rx: 0.086, spots: [{ cx: 0.624, rx: 0.069 }] },
+      { cx: 0.534, rx: 0.220, spots: [{ cx: 0.339, rx: 0.069 }, { cx: 0.745, rx: 0.053 }] },
+      { cx: 0.521, rx: 0.099, spots: [{ cx: 0.521, rx: 0.081 }] },
+      { cx: 0.549, rx: 0.096, spots: [{ cx: 0.549, rx: 0.079 }] }
+    ],
+    shadow: [1, 1, 1, 1, 1, 1, 1]
   }
 };
 
@@ -77,13 +105,15 @@ class CelCanvas {
     this.lastKey = "";
   }
 
-  drawFrame(img, frameIdx, dx = 0, dy = 0, sx = 1, sy = 1) {
-    if (!img) return;
-    const key = `${img.src}:${frameIdx}:${dx.toFixed(1)}:${dy.toFixed(1)}:${sx.toFixed(4)}:${sy.toFixed(4)}`;
+  drawFrame(img, frameIdx, dx = 0, dy = 0, sx = 1, sy = 1, cols = 3, rows = 3) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const key = `${img.src}:${frameIdx}:${cols}x${rows}:${dx.toFixed(1)}:${dy.toFixed(1)}:${sx.toFixed(4)}:${sy.toFixed(4)}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
-    const col = frameIdx % 3;
-    const row = Math.floor(frameIdx / 3);
+    const cellW = img.naturalWidth / cols;
+    const cellH = img.naturalHeight / rows;
+    const col = frameIdx % cols;
+    const row = Math.floor(frameIdx / cols);
     const anchorX = this.size * 0.5;
     const anchorY = this.size * 0.964;
     this.ctx.clearRect(0, 0, this.size, this.size);
@@ -92,16 +122,78 @@ class CelCanvas {
     this.ctx.scale(sx, sy);
     this.ctx.drawImage(
       img,
-      col * CELL_PX,
-      row * CELL_PX,
-      CELL_PX,
-      CELL_PX,
+      col * cellW,
+      row * cellH,
+      cellW,
+      cellH,
       -anchorX,
       -anchorY,
       this.size,
       this.size
     );
     this.ctx.restore();
+  }
+
+  drawGroundedFrame(img, frameIdx, shadow, isNight, cols = 4, rows = 3) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    const shKey = `${shadow.cx.toFixed(3)}:${shadow.rx.toFixed(3)}:${shadow.toeA.toFixed(2)}:${shadow.toeX.toFixed(3)}:${isNight ? 1 : 0}`;
+    const key = `${img.src}:${frameIdx}:${cols}x${rows}:${shKey}`;
+    if (key === this.lastKey) return;
+    this.lastKey = key;
+
+    const cellW = img.naturalWidth / cols;
+    const cellH = img.naturalHeight / rows;
+    const col = frameIdx % cols;
+    const row = Math.floor(frameIdx / cols);
+    const s = this.size;
+    const soleY = s * 0.963;
+
+    this.ctx.clearRect(0, 0, s, s);
+
+    // 1. Feather-soft ambient shadow tracking true center of foot support
+    const drawEllipse = (cxNorm, rxNorm, ryPx, coreAlpha) => {
+      if (coreAlpha <= 0.004) return;
+      const cx = cxNorm * s;
+      const rx = Math.max(8, rxNorm * s);
+      this.ctx.save();
+      this.ctx.translate(cx, soleY + 1.2);
+      this.ctx.scale(1, ryPx / rx);
+      const grad = this.ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      if (isNight) {
+        grad.addColorStop(0, `rgba(2, 6, 18, ${(coreAlpha * 2.1).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(4, 10, 26, ${(coreAlpha * 0.95).toFixed(3)})`);
+        grad.addColorStop(1, "rgba(4, 10, 26, 0)");
+      } else {
+        grad.addColorStop(0, `rgba(74, 88, 122, ${coreAlpha.toFixed(3)})`);
+        grad.addColorStop(0.58, `rgba(85, 112, 152, ${(coreAlpha * 0.42).toFixed(3)})`);
+        grad.addColorStop(1, "rgba(85, 112, 152, 0)");
+      }
+      this.ctx.fillStyle = grad;
+      this.ctx.beginPath();
+      this.ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.restore();
+    };
+
+    // Broad soft ambient occlusion under stride + tighter contact shadow directly beneath planted sole(s)
+    drawEllipse(shadow.cx, shadow.rx * 1.15, 5.2, 0.115);
+    drawEllipse(shadow.plantX, shadow.plantR, 3.0, 0.11);
+    if (shadow.toeA > 0.03) {
+      drawEllipse(shadow.toeX, shadow.toeR, 2.5, 0.095 * shadow.toeA);
+    }
+
+    // 2. Crisp Retina character cel directly over grounded shadow
+    this.ctx.drawImage(
+      img,
+      col * cellW,
+      row * cellH,
+      cellW,
+      cellH,
+      0,
+      0,
+      s,
+      s
+    );
   }
 }
 
@@ -110,12 +202,17 @@ function buildSequence(cutNames) {
   let cursor = 0;
   for (const name of cutNames) {
     const cut = CUTS[name];
-    for (let j = 0; j < 9; j++) {
+    const count = cut.t.length;
+    const cols = cut.cols || 3;
+    const rows = cut.rows || 3;
+    for (let j = 0; j < count; j++) {
       const len = cut.t[j];
       frames.push({
         cutName: name,
         label: cut.label,
         sheet: cut.sheet,
+        cols,
+        rows,
         idx: j,
         start: cursor,
         len,
@@ -142,14 +239,24 @@ export function initStarSeeker() {
   const morningStage = document.getElementById("an-morning-stage");
   const morningShadow = document.getElementById("an-morning-shadow");
   const beatCanvas = document.getElementById("an-beat-canvas");
-  const beatShadow = document.getElementById("an-beat-shadow");
   if (!stage) return null;
 
   const morningCel = morningCanvas ? new CelCanvas(morningCanvas, 450) : null;
   const beatCel = beatCanvas ? new CelCanvas(beatCanvas, 220) : null;
 
+  // Atelier defaults to Paces (D: walking while reading a notebook); clicking toggles Steps (B)!
+  const atelierSeqs = {
+    walk: buildSequence(["walk"]),
+    paces: buildSequence(["paces"])
+  };
+  let atelierCut = "paces";
+
   if (beatCanvas) {
+    beatCanvas.title = "クリックで歩き切替";
     beatCanvas.addEventListener("click", (e) => {
+      atelierCut = atelierCut === "walk" ? "paces" : "walk";
+      beatClock = 0;
+      ensureAtelierSprites(true);
       const notes = ["♪", "♫", "✦"];
       const el = document.createElement("div");
       el.className = "an-note-pop";
@@ -197,6 +304,7 @@ export function initStarSeeker() {
   };
 
   function startMorningSeq(key) {
+    if (key !== "twirl") ensureSecondarySprites();
     sk.seqKey = key;
     sk.seq = SEQUENCES[key] || SEQUENCES.twirl;
     sk.frame24 = 0;
@@ -293,32 +401,79 @@ export function initStarSeeker() {
     const cur = stage.getAttribute("data-scene") || "0";
     if (cur !== lastScene) {
       lastScene = cur;
-      if (cur === "1") startMorningSeq("twirl");
+      if (cur === "1") {
+        ensureSecondarySprites();
+        startMorningSeq("twirl");
+      }
+      if (cur === "2") ensureAtelierSprites(false);
+      if (cur === "3") ensureAtelierSprites(true);
       if (cur !== "1" && sk.open) setSakugaOpen(false);
     }
   });
   obs.observe(stage, { attributes: true, attributeFilter: ["data-scene"] });
 
-  // Priority preload: Morning primary cuts first, then Beat & secondary cuts
+  // Tiered lazy-preload for fast mobile initial load:
+  // 1) Primary Intro cuts (wheel, catch) preload first so Scene 1 is instant.
+  // 2) Atelier walk loads once Scene 1/2/3 is reached or browser goes idle.
+  // 3) Secondary click/Sakuga cuts (lift, trip, wait) load on entering Scene 1 or interaction.
   const imgs = {};
+  let secondaryQueued = false;
+  let atelierPrimaryQueued = false;
+  let atelierAllQueued = false;
+
+  function ensureAtelierSprites(loadBoth = false) {
+    const primaryFile = CUTS[atelierCut].sheet;
+    if (!atelierPrimaryQueued) {
+      atelierPrimaryQueued = true;
+      loadSprite(primaryFile).then((img) => { imgs[primaryFile] = img; });
+    }
+    if (loadBoth && !atelierAllQueued) {
+      atelierAllQueued = true;
+      ["walk.webp", "paces.webp"].forEach((f) => {
+        loadSprite(f).then((img) => { imgs[f] = img; });
+      });
+    }
+  }
+
+  function ensureSecondarySprites() {
+    if (secondaryQueued) return;
+    secondaryQueued = true;
+    ["lift.webp", "trip.webp", "wait.webp"].forEach((f) => {
+      loadSprite(f).then((img) => { imgs[f] = img; });
+    });
+  }
+
   Promise.all(["wheel.webp", "catch.webp"].map(async (f) => {
     imgs[f] = await loadSprite(f);
   })).then(() => {
-    ["beat.webp", "lift.webp", "trip.webp", "wait.webp"].forEach(async (f) => {
-      imgs[f] = await loadSprite(f);
-    });
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(() => ensureAtelierSprites(false), { timeout: 2500 });
+    } else {
+      setTimeout(() => ensureAtelierSprites(false), 1200);
+    }
   });
+
+  if (lastScene === "1") ensureSecondarySprites();
+  if (lastScene === "2") ensureAtelierSprites(false);
+  if (lastScene === "3") ensureAtelierSprites(true);
 
   let prevNow = performance.now();
   let beatClock = 0;
   let beatRateCur = 0.84;
-  let beatShadowCur = 1.0;
-  const beatSeq = buildSequence(["beat"]);
+  const walkShadowCur = { cx: 0.50, rx: 0.10, plantX: 0.50, plantR: 0.075, toeX: 0.35, toeR: 0.06, toeA: 0 };
   const readoutEl = document.getElementById("an-sakuga-readout");
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) prevNow = performance.now();
+  });
+
   function tick(now) {
     requestAnimationFrame(tick);
+    if (document.hidden) {
+      prevNow = now;
+      return;
+    }
     const dt = Math.min(0.05, (now - prevNow) / 1000);
     prevNow = now;
     const activeScene = stage.getAttribute("data-scene") || "0";
@@ -398,23 +553,49 @@ export function initStarSeeker() {
       }
     }
 
-    // Scene 3: Atelier Spine-Registered Rhythm Hop synced smoothly to active artist tempo
-    if (activeScene === "3" && beatCel && imgs["beat.webp"]) {
+    // Scene 3: Atelier single-sheet original walk (B: Steps or D: Paces; click character to toggle)
+    const activeAtelierCut = CUTS[atelierCut] || CUTS.walk;
+    const activeAtelierImg = imgs[activeAtelierCut.sheet];
+    if (activeScene === "3" && beatCel && activeAtelierImg) {
+      const isNight = document.documentElement.getAttribute("data-theme") === "night";
+      const shadows = activeAtelierCut.footShadows;
+      const activeSeq = atelierSeqs[atelierCut] || atelierSeqs.walk;
       if (reducedMotion) {
-        beatCel.drawFrame(imgs["beat.webp"], 0);
+        const s0 = shadows[0];
+        beatCel.drawGroundedFrame(
+          activeAtelierImg,
+          0,
+          { cx: s0.cx, rx: s0.rx, plantX: s0.spots[0].cx, plantR: s0.spots[0].rx, toeX: s0.cx, toeR: 0.05, toeA: 0 },
+          isNight,
+          activeAtelierCut.cols,
+          activeAtelierCut.rows
+        );
       } else {
-        const targetRate = Number(stage.getAttribute("data-beat-rate")) || 0.96;
+        const tempoMult = Number(stage.getAttribute("data-beat-rate")) || 0.92;
+        const targetRate = (activeAtelierCut.baseRate || 0.8) * tempoMult;
         beatRateCur += (targetRate - beatRateCur) * 0.08;
         beatClock += dt * 24 * beatRateCur;
-        const loopF = beatClock % beatSeq.totalFrames24;
-        const entry = beatSeq.frames[getEntryIndex(beatSeq, loopF)];
-        beatCel.drawFrame(imgs["beat.webp"], entry.idx);
+        const loopF = beatClock % activeSeq.totalFrames24;
+        const entry = activeSeq.frames[getEntryIndex(activeSeq, loopF)];
+        const sh = shadows[entry.idx] || shadows[0];
+        const hasTwo = sh.spots.length > 1;
+        const plantSpot = hasTwo ? sh.spots[1] : sh.spots[0];
+        const toeSpot = hasTwo ? sh.spots[0] : null;
+        const k = Math.min(1, dt * 16);
 
-        beatShadowCur += ((entry.shadowScale || 1.0) - beatShadowCur) * 0.22;
-        if (beatShadow) {
-          beatShadow.style.transform = `scaleX(${beatShadowCur.toFixed(3)})`;
-          beatShadow.style.opacity = String((0.42 + beatShadowCur * 0.4).toFixed(2));
+        walkShadowCur.cx += (sh.cx - walkShadowCur.cx) * k;
+        walkShadowCur.rx += (sh.rx - walkShadowCur.rx) * k;
+        walkShadowCur.plantX += (plantSpot.cx - walkShadowCur.plantX) * k;
+        walkShadowCur.plantR += (plantSpot.rx - walkShadowCur.plantR) * k;
+        if (toeSpot) {
+          walkShadowCur.toeX += (toeSpot.cx - walkShadowCur.toeX) * Math.min(1, dt * 24);
+          walkShadowCur.toeR += (toeSpot.rx - walkShadowCur.toeR) * k;
+          walkShadowCur.toeA += (1 - walkShadowCur.toeA) * Math.min(1, dt * 18);
+        } else {
+          walkShadowCur.toeA += (0 - walkShadowCur.toeA) * Math.min(1, dt * 16);
         }
+
+        beatCel.drawGroundedFrame(activeAtelierImg, entry.idx, walkShadowCur, isNight, entry.cols, entry.rows);
       }
     }
   }
