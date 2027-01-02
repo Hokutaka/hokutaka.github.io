@@ -77,6 +77,7 @@ const state = {
   emitTarget: "wat",
   emitPinned: false,
   editingCode: false,
+  osOpen: false,
   xray: false,
   whiteIdx: 0,
   pathCount: 36,
@@ -280,6 +281,7 @@ function renderTracksUI() {
   }
 }
 
+let shellGreeted = false;
 function openShell(open) {
   const shell = document.getElementById("ee-shell");
   if (!shell) return;
@@ -288,6 +290,11 @@ function openShell(open) {
   document.body.classList.toggle("ee-shell-open", state.shellOpen);
   if (state.shellOpen) {
     if (arcade) arcade.unlockSecret("shell");
+    if (!shellGreeted) {
+      shellGreeted = true;
+      appendShellLog("cerune-sh 0.13.0 (tty1 · wasm32)", "ok");
+      appendShellLog("type `startx` to boot cerune/os desktop · `help` for commands", "dim");
+    }
     const inp = document.getElementById("ee-shell-input");
     if (inp) setTimeout(() => inp.focus(), 60);
   }
@@ -315,11 +322,20 @@ function runCeruneCommand(rawInput) {
   if (cmd === "help" || cmd === "?") {
     appendShellLog(
       [
-        "emit <target>  raw <target>  run <code>  dialect  xray  sky  verify",
+        "emit <target>  raw <target>  run <code>  startx  dialect  xray  sky  verify",
         "theme <day|night>  lang <ja|en>  welcome <mode>  danmaku  catgame  doodle  secret  clear"
       ].join("\n"),
       "dim"
     );
+    return;
+  }
+
+  if (cmd === "startx" || cmd === "boot" || cmd === "os" || cmd === "desktop" || (cmd === "init" && arg === "5")) {
+    appendShellLog("xinit: handing off tty1 -> cerune-efi…", "ok");
+    setTimeout(() => {
+      openShell(false);
+      launchHokutakaOS();
+    }, 260);
     return;
   }
 
@@ -1018,6 +1034,8 @@ function exposeDevToolsAPI() {
     doodle: () => arcade?.launchDoodleCompiler(),
     credits: () => arcade?.launchCreditsFireworks(),
     shell: () => openShell(true),
+    boot: () => launchHokutakaOS(),
+    startx: () => launchHokutakaOS(),
     xray: () => toggleXray(),
     dialect: () => cycleDialect(),
     emit: (target = "wat") => { openShell(true); runCeruneCommand(`emit ${target}`); },
@@ -1205,6 +1223,12 @@ function bindEvents() {
 
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-close-shell]")) { openShell(false); return; }
+    if (e.target.closest("[data-open-shell]")) { openShell(true); return; }
+    const chipCmd = e.target.closest("[data-shell-cmd]");
+    if (chipCmd) {
+      runCeruneCommand(chipCmd.getAttribute("data-shell-cmd"));
+      return;
+    }
     if (e.target.closest("[data-secret-star]")) { arcade?.launchDanmaku(); return; }
     if (e.target.closest("[data-launch-cat]")) { arcade?.launchCatGame(); return; }
 
@@ -1375,10 +1399,44 @@ function bindEvents() {
   });
 }
 
+let osModulePromise = null;
+function launchHokutakaOS() {
+  if (state.osOpen) return;
+  state.osOpen = true;
+  state.overlayOpen = true;
+  if (!osModulePromise) osModulePromise = import("./cerune-os.js");
+  osModulePromise.then(({ launchCeruneOS }) => {
+    launchCeruneOS({
+      getTheme: () => siteExp?.getTheme?.() || "day",
+      setTheme: (t) => siteExp?.setTheme?.(t, true),
+      getSkyInfo: () => skyEngine?.getRuntimeInfo?.() ?? null,
+      setTwinkleParams: (p) => skyEngine?.setTwinkleParams?.(p),
+      triggerSparkBurst: (...args) => triggerSparkBurst?.(...args),
+      showToast,
+      launchDanmaku: () => arcade?.launchDanmaku(),
+      launchCatGame: () => arcade?.launchCatGame(),
+      launchDoodleCompiler: () => arcade?.launchDoodleCompiler(),
+      openSecretRoom: () => arcade?.openSecretRoom(),
+      showKiriban: () => { director?.goToScene(4); showKiriban(false); },
+      cycleWhite200: () => cycleWhite200(),
+      getTracks: () => getTracks(),
+      setTrack: (idx) => { state.trackIdx = idx; renderTracksUI(); },
+      onExit: () => {
+        state.osOpen = false;
+        state.overlayOpen = false;
+      }
+    });
+  }).catch((err) => {
+    state.osOpen = false;
+    state.overlayOpen = false;
+    showToast(`boot failed: ${String(err).slice(0, 48)}`, 2400);
+  });
+}
+
 function init() {
   arcade = createArcadeHub({
     showToast,
-    setOverlayOpen: (open) => { state.overlayOpen = open; },
+    setOverlayOpen: (open) => { state.overlayOpen = open || state.osOpen; },
     onDeployConstellation: (paths) => {
       state.constellationPaths = paths;
       renderConstellationOverlay();
@@ -1440,6 +1498,11 @@ function init() {
     window.requestIdleCallback(warmCompiler, { timeout: 600 });
   } else {
     setTimeout(warmCompiler, 180);
+  }
+
+  // Optional direct boot query (`?os=1`) for quick previewing
+  if (new URLSearchParams(window.location.search).get("os") === "1") {
+    setTimeout(() => launchHokutakaOS(), 120);
   }
 }
 

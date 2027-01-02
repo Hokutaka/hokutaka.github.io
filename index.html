@@ -165,6 +165,7 @@
               <button type="button" class="da-emit-btn" data-emit-btn="lir">lir</button>
               <button type="button" class="da-emit-btn" data-emit-btn="obj">obj</button>
               <button type="button" class="da-emit-btn da-emit-btn--edit" id="zs-code-edit-btn" data-code-edit>edit</button>
+              <button type="button" class="da-emit-btn da-emit-btn--sh" id="zs-shell-btn" data-open-shell title="cerune shell (`)">&gt;_</button>
             </div>
           </div>
         </div>
@@ -433,13 +434,19 @@
     <!-- Hidden Cerune Compiler Shell (invisible until unlocked) -->
     <section class="ee-shell" id="ee-shell" aria-label="Cerune Shell">
       <div class="ee-shell__bar">
-        <span>cerune</span>
+        <span>cerune-sh · tty1</span>
         <button type="button" class="ee-shell__close" data-close-shell>esc ×</button>
       </div>
       <div class="ee-shell__log" id="ee-shell-log"></div>
+      <div class="ee-shell__hints" aria-label="Quick commands">
+        <button type="button" class="ee-shell__chip is-hi" data-shell-cmd="startx">startx</button>
+        <button type="button" class="ee-shell__chip" data-shell-cmd="verify">verify</button>
+        <button type="button" class="ee-shell__chip" data-shell-cmd="emit asm">emit x64</button>
+        <button type="button" class="ee-shell__chip" data-shell-cmd="help">help</button>
+      </div>
       <form class="ee-shell__form" id="ee-shell-form">
         <span class="ee-shell__prompt">cerune&gt;</span>
-        <input class="ee-shell__input" id="ee-shell-input" type="text" autocomplete="off" spellcheck="false" placeholder="help">
+        <input class="ee-shell__input" id="ee-shell-input" type="text" autocomplete="off" spellcheck="false" placeholder="startx / help">
       </form>
     </section>
   </div>

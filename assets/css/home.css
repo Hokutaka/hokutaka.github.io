@@ -1399,6 +1399,14 @@ html[data-theme="night"] .wl-cover__top {
 .da-emit-btn--edit.is-on {
   color: #7ef2be;
 }
+.da-emit-btn--sh {
+  color: rgba(185, 178, 255, 0.66);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.da-emit-btn--sh:hover {
+  color: #d7d0ff;
+}
 
 .da-emit-strip {
   display: flex;
@@ -2393,6 +2401,39 @@ html[data-theme="night"] .wl-cover__top {
 .ee-shell__line--warn { color: #f4c2d7; }
 .ee-shell__line--dim { color: rgba(168, 204, 232, 0.68); }
 .ee-shell__log:empty { padding: 0; }
+.ee-shell__hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 14px 8px;
+  border-top: 1px solid rgba(159, 207, 240, 0.08);
+}
+.ee-shell__chip {
+  border: 1px solid rgba(159, 207, 240, 0.18);
+  border-radius: 5px;
+  background: rgba(159, 207, 240, 0.06);
+  color: rgba(196, 222, 246, 0.78);
+  font-family: var(--font-m);
+  font-size: 10.5px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ee-shell__chip:hover {
+  background: rgba(142, 224, 252, 0.16);
+  border-color: rgba(142, 224, 252, 0.42);
+  color: #ffffff;
+}
+.ee-shell__chip.is-hi {
+  border-color: rgba(126, 242, 190, 0.34);
+  background: rgba(126, 242, 190, 0.09);
+  color: #a6f7d2;
+}
+.ee-shell__chip.is-hi:hover {
+  background: rgba(126, 242, 190, 0.2);
+  color: #ffffff;
+}
 .ee-shell__form {
   display: flex;
   align-items: center;

@@ -539,3 +539,29 @@ export function getRawEmit(target) {
   rawCache.set(key, raw);
   return raw;
 }
+
+export function emitCustomRaw(source, target) {
+  const key = target === "native" ? "asm" : target === "sashimi" ? "obj" : target;
+  if (!compilerMod) return null;
+  try {
+    return compilerMod.emit_target(source, key);
+  } catch (err) {
+    const msg = String(err || "");
+    if (msg.includes("requires an explicit --target") && /\bprint\s*\(/.test(source)) {
+      const stripped = source
+        .split(/\r?\n/)
+        .filter((ln) => !/^\s*print\s*\(.*\)\s*;?\s*$/.test(ln))
+        .join("\n")
+        .trim();
+      if (stripped && stripped !== source.trim()) {
+        try {
+          const out = compilerMod.emit_target(stripped, key);
+          return `// [cerune-web] emitted pure functions for ${key} (top-level print requires native --target)\n${out}`;
+        } catch (_) {
+          // fall through to original diagnostic
+        }
+      }
+    }
+    throw err;
+  }
+}
